@@ -1,0 +1,1219 @@
+<!DOCTYPE html>
+<!-- saved from url=(0012)about:srcdoc -->
+<html lang="en"><head><meta http-equiv="Content-Type" content="text/html; charset=UTF-8">
+				
+				<meta name="viewport" content="width=device-width, initial-scale=1.0">
+				<style>
+					body {
+						background-color: white; /* Ensure the iframe has a white background */
+					}
+				</style>
+				<script>
+					var Z_CDN_WHITELIST = [
+						'cdn.jsdelivr.net',
+						'cdnjs.cloudflare.com',
+						'cdn.tailwindcss.com',
+						'unpkg.com',
+						'fonts.googleapis.com',
+						'd3js.org',
+						'cdn.babylonjs.com',
+						'html2canvas.hertzen.com',
+						'code.jquery.com',
+						'cdn.datatables.net',
+						'kit.fontawesome.com',
+						'code.createjs.com',
+						'cdn.plot.ly',
+						'fonts.gstatic.com',
+						'www.rgraph.net',
+						'api.mapbox.com',
+						'polyfill.io',
+						'cdn.quilljs.com',
+						'picsum.photos',
+						'esm.sh'
+					];
+
+					function z_isUrlInWhitelist(url) {
+						if (!url || typeof url !== 'string') {
+							return false;
+						}
+						try {
+							const urlObj = new URL(url);
+							const hostname = urlObj.hostname;
+							return Z_CDN_WHITELIST.some(domain => hostname === domain);
+						} catch (e) {
+							return false;
+						}
+					}
+
+						function z_proxyCdnUrl(url) {
+						if (!url || !url.startsWith('http')) {
+							return url;
+						}
+							if (!z_isUrlInWhitelist(url)) {
+							return url;
+						}
+						if (!url.startsWith('https://artifacts-cdn.chatglm.site/')) {
+							return 'https://artifacts-cdn.chatglm.site/' + url;
+						}
+						return url;
+					}
+					
+					// 增强版外部链接拦截 - 适合放在模板字符串中
+					document.addEventListener('click', function (ev) {
+						try {
+							const anchor = ev.target?.closest?.('a[href]') || null;
+							if (!anchor) return;
+
+							let href = anchor.getAttribute('href')?.trim() || '';
+							if (!href) return;
+
+							if (href.startsWith('javascript:')) return;
+
+							// 新需求：href="#" 的链接完全阻止跳转和任何行为
+							if (href === '#') {
+								ev.preventDefault();
+								return;
+							}
+
+							// 处理其他内部锚点（如 #about、#contact 等）
+							if (href.startsWith('#')) {
+								const rawId = href.slice(1);
+								if (!rawId) return;
+
+								const id = decodeURIComponent(rawId);
+								const target = 
+									document.getElementById(id) ||
+									document.querySelector('a[name="' + id.replace(/"/g, '\"') + '"]') ||
+									document.querySelector('[name="' + id.replace(/"/g, '\"') + '"]');
+
+								if (target && target.scrollIntoView) {
+									ev.preventDefault();
+									try {
+										history.pushState(null, '', href);
+									} catch (e) {}
+									target.scrollIntoView({ behavior: 'smooth', block: 'start' });
+								}
+								return;
+							}
+
+							// 处理外部链接
+							let url;
+							try {
+								url = new URL(href, window.location.href);
+							} catch (e) {
+								return;
+							}
+
+							if (url.protocol !== 'http:' && url.protocol !== 'https:') return;
+
+							const isExternal = url.hostname !== window.location.hostname;
+
+							if (isExternal || anchor.getAttribute('target') === '_blank') {
+								ev.preventDefault();
+								window.open(url.toString(), '_blank', 'noopener,noreferrer');
+							}
+
+						} catch (e) {
+							// 出错时不阻止默认行为
+						}
+					}, true);
+
+					// 1. 暴力清除函数：从 DOM 层面抹除 onclick 属性
+					var Z_removeInlineOnclick = function () {
+						// 专门锁定 href="#" 且带有 onclick 的 a 标签
+						const targetedLinks = document.querySelectorAll('a[href="#"][onclick]');
+						for (let i = 0; i < targetedLinks.length; i++) {
+							targetedLinks[i].removeAttribute('onclick');
+							targetedLinks[i].onclick = null; // 确保 JS 层的赋值也被清理
+						}
+					};
+					// 3. 动态监测：防止页面通过异步加载重新生成带 onclick 的元素
+					var z_observer = new MutationObserver(function () {
+						Z_removeInlineOnclick();
+					});
+
+					z_observer.observe(document.documentElement, {
+						childList: true,
+						subtree: true,
+						attributes: true,
+						attributeFilter: ['onclick']
+					});
+
+					// 4. 初始化执行一次
+					Z_removeInlineOnclick();
+
+					const Z_rawCreateElement = document.createElement;
+
+					document.createElement = function (tagName, ...args) {
+						const el = Z_rawCreateElement.call(this, tagName, ...args);
+
+						if (tagName.toLowerCase() === 'script') {
+							const rawSetAttribute = el.setAttribute;
+							const rawGetAttribute = el.getAttribute;
+							let srcValue = '';
+							
+							el.setAttribute = function (name, value) {
+								if (name === 'src' && typeof value === 'string') {
+									value = z_proxyCdnUrl(value);
+									srcValue = value;
+								}
+								return rawSetAttribute.call(this, name, value);
+							};
+
+							Object.defineProperty(el, 'src', {
+								get: function() {
+									return srcValue || rawGetAttribute.call(this, 'src') || '';
+								},
+								set: function(value) {
+									if (typeof value === 'string') {
+										srcValue = z_proxyCdnUrl(value);
+										rawSetAttribute.call(this, 'src', srcValue);
+									} else {
+										srcValue = value;
+									}
+								},
+								configurable: true,
+								enumerable: true
+							});
+						}
+
+						if (tagName.toLowerCase() === 'link') {
+							const rawSetAttribute = el.setAttribute;
+							const rawGetAttribute = el.getAttribute;
+							let hrefValue = '';
+							
+							el.setAttribute = function (name, value) {
+								if (name === 'href' && typeof value === 'string') {
+									value = z_proxyCdnUrl(value);
+									hrefValue = value;
+								}
+								return rawSetAttribute.call(this, name, value);
+							};
+
+							Object.defineProperty(el, 'href', {
+								get: function() {
+									return hrefValue || rawGetAttribute.call(this, 'href') || '';
+								},
+								set: function(value) {
+									if (typeof value === 'string') {
+										hrefValue = z_proxyCdnUrl(value);
+										rawSetAttribute.call(this, 'href', hrefValue);
+									} else {
+										hrefValue = value;
+									}
+								},
+								configurable: true,
+								enumerable: true
+							});
+						}
+
+						return el;
+					};
+
+					const Z_OriginalXMLHttpRequest = window.XMLHttpRequest;
+					window.XMLHttpRequest = function (...args) {
+						const xhr = new Z_OriginalXMLHttpRequest(...args);
+						const rawOpen = xhr.open;
+
+						xhr.open = function (method, url, ...rest) {
+							if (typeof url === 'string') {
+								const methodUpper = (method || '').toUpperCase();
+								if (methodUpper === 'GET' && z_isUrlInWhitelist(url)) {
+									url = z_proxyCdnUrl(url);
+								}
+							}
+							return rawOpen.call(this, method, url, ...rest);
+						};
+
+						return xhr;
+					};
+
+					window.XMLHttpRequest.prototype = Z_OriginalXMLHttpRequest.prototype;
+					Object.setPrototypeOf(window.XMLHttpRequest, Z_OriginalXMLHttpRequest);
+
+					const z_originalFetch = window.fetch;
+					window.fetch = async function (...args) {
+						if (args.length > 0) {
+							let url = '';
+							let method = 'GET';
+							
+							if (typeof args[0] === 'string') {
+								url = args[0];
+								if (args[1] && args[1].method) {
+									method = args[1].method.toUpperCase();
+								}
+								if (method === 'GET' && z_isUrlInWhitelist(url)) {
+									args[0] = z_proxyCdnUrl(url);
+								}
+							} else if (args[0] instanceof Request) {
+								const originalUrl = args[0].url;
+								method = (args[0].method || 'GET').toUpperCase();
+								if (method === 'GET' && z_isUrlInWhitelist(originalUrl)) {
+									const proxiedUrl = z_proxyCdnUrl(originalUrl);
+									if (proxiedUrl !== originalUrl) {
+										args[0] = new Request(proxiedUrl, args[0]);
+									}
+								}
+							}
+						}
+						return z_originalFetch.apply(this, args);
+					};
+				</script>
+			<style>*, ::before, ::after{--tw-border-spacing-x:0;--tw-border-spacing-y:0;--tw-translate-x:0;--tw-translate-y:0;--tw-rotate:0;--tw-skew-x:0;--tw-skew-y:0;--tw-scale-x:1;--tw-scale-y:1;--tw-pan-x: ;--tw-pan-y: ;--tw-pinch-zoom: ;--tw-scroll-snap-strictness:proximity;--tw-gradient-from-position: ;--tw-gradient-via-position: ;--tw-gradient-to-position: ;--tw-ordinal: ;--tw-slashed-zero: ;--tw-numeric-figure: ;--tw-numeric-spacing: ;--tw-numeric-fraction: ;--tw-ring-inset: ;--tw-ring-offset-width:0px;--tw-ring-offset-color:#fff;--tw-ring-color:rgb(59 130 246 / 0.5);--tw-ring-offset-shadow:0 0 #0000;--tw-ring-shadow:0 0 #0000;--tw-shadow:0 0 #0000;--tw-shadow-colored:0 0 #0000;--tw-blur: ;--tw-brightness: ;--tw-contrast: ;--tw-grayscale: ;--tw-hue-rotate: ;--tw-invert: ;--tw-saturate: ;--tw-sepia: ;--tw-drop-shadow: ;--tw-backdrop-blur: ;--tw-backdrop-brightness: ;--tw-backdrop-contrast: ;--tw-backdrop-grayscale: ;--tw-backdrop-hue-rotate: ;--tw-backdrop-invert: ;--tw-backdrop-opacity: ;--tw-backdrop-saturate: ;--tw-backdrop-sepia: ;--tw-contain-size: ;--tw-contain-layout: ;--tw-contain-paint: ;--tw-contain-style: }::backdrop{--tw-border-spacing-x:0;--tw-border-spacing-y:0;--tw-translate-x:0;--tw-translate-y:0;--tw-rotate:0;--tw-skew-x:0;--tw-skew-y:0;--tw-scale-x:1;--tw-scale-y:1;--tw-pan-x: ;--tw-pan-y: ;--tw-pinch-zoom: ;--tw-scroll-snap-strictness:proximity;--tw-gradient-from-position: ;--tw-gradient-via-position: ;--tw-gradient-to-position: ;--tw-ordinal: ;--tw-slashed-zero: ;--tw-numeric-figure: ;--tw-numeric-spacing: ;--tw-numeric-fraction: ;--tw-ring-inset: ;--tw-ring-offset-width:0px;--tw-ring-offset-color:#fff;--tw-ring-color:rgb(59 130 246 / 0.5);--tw-ring-offset-shadow:0 0 #0000;--tw-ring-shadow:0 0 #0000;--tw-shadow:0 0 #0000;--tw-shadow-colored:0 0 #0000;--tw-blur: ;--tw-brightness: ;--tw-contrast: ;--tw-grayscale: ;--tw-hue-rotate: ;--tw-invert: ;--tw-saturate: ;--tw-sepia: ;--tw-drop-shadow: ;--tw-backdrop-blur: ;--tw-backdrop-brightness: ;--tw-backdrop-contrast: ;--tw-backdrop-grayscale: ;--tw-backdrop-hue-rotate: ;--tw-backdrop-invert: ;--tw-backdrop-opacity: ;--tw-backdrop-saturate: ;--tw-backdrop-sepia: ;--tw-contain-size: ;--tw-contain-layout: ;--tw-contain-paint: ;--tw-contain-style: }/* ! tailwindcss v3.4.17 | MIT License | https://tailwindcss.com */*,::after,::before{box-sizing:border-box;border-width:0;border-style:solid;border-color:#e5e7eb}::after,::before{--tw-content:''}:host,html{line-height:1.5;-webkit-text-size-adjust:100%;-moz-tab-size:4;tab-size:4;font-family:ui-sans-serif, system-ui, sans-serif, "Apple Color Emoji", "Segoe UI Emoji", "Segoe UI Symbol", "Noto Color Emoji";font-feature-settings:normal;font-variation-settings:normal;-webkit-tap-highlight-color:transparent}body{margin:0;line-height:inherit}hr{height:0;color:inherit;border-top-width:1px}abbr:where([title]){-webkit-text-decoration:underline dotted;text-decoration:underline dotted}h1,h2,h3,h4,h5,h6{font-size:inherit;font-weight:inherit}a{color:inherit;text-decoration:inherit}b,strong{font-weight:bolder}code,kbd,pre,samp{font-family:ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace;font-feature-settings:normal;font-variation-settings:normal;font-size:1em}small{font-size:80%}sub,sup{font-size:75%;line-height:0;position:relative;vertical-align:baseline}sub{bottom:-.25em}sup{top:-.5em}table{text-indent:0;border-color:inherit;border-collapse:collapse}button,input,optgroup,select,textarea{font-family:inherit;font-feature-settings:inherit;font-variation-settings:inherit;font-size:100%;font-weight:inherit;line-height:inherit;letter-spacing:inherit;color:inherit;margin:0;padding:0}button,select{text-transform:none}button,input:where([type=button]),input:where([type=reset]),input:where([type=submit]){-webkit-appearance:button;background-color:transparent;background-image:none}:-moz-focusring{outline:auto}:-moz-ui-invalid{box-shadow:none}progress{vertical-align:baseline}::-webkit-inner-spin-button,::-webkit-outer-spin-button{height:auto}[type=search]{-webkit-appearance:textfield;outline-offset:-2px}::-webkit-search-decoration{-webkit-appearance:none}::-webkit-file-upload-button{-webkit-appearance:button;font:inherit}summary{display:list-item}blockquote,dd,dl,figure,h1,h2,h3,h4,h5,h6,hr,p,pre{margin:0}fieldset{margin:0;padding:0}legend{padding:0}menu,ol,ul{list-style:none;margin:0;padding:0}dialog{padding:0}textarea{resize:vertical}input::placeholder,textarea::placeholder{opacity:1;color:#9ca3af}[role=button],button{cursor:pointer}:disabled{cursor:default}audio,canvas,embed,iframe,img,object,svg,video{display:block;vertical-align:middle}img,video{max-width:100%;height:auto}[hidden]:where(:not([hidden=until-found])){display:none}.visible{visibility:visible}.fixed{position:fixed}.absolute{position:absolute}.relative{position:relative}.inset-0{inset:0px}.left-0{left:0px}.right-0{right:0px}.top-0{top:0px}.bottom-8{bottom:2rem}.left-1\/2{left:50%}.z-50{z-index:50}.z-0{z-index:0}.z-10{z-index:10}.col-span-2{grid-column:span 2 / span 2}.mx-auto{margin-left:auto;margin-right:auto}.mb-10{margin-bottom:2.5rem}.mb-6{margin-bottom:1.5rem}.mb-8{margin-bottom:2rem}.mt-2{margin-top:0.5rem}.mb-4{margin-bottom:1rem}.mt-0\.5{margin-top:0.125rem}.mt-1{margin-top:0.25rem}.mt-16{margin-top:4rem}.mt-4{margin-top:1rem}.mb-1{margin-bottom:0.25rem}.mb-16{margin-bottom:4rem}.mb-3{margin-bottom:0.75rem}.mb-12{margin-bottom:3rem}.mb-20{margin-bottom:5rem}.ml-0{margin-left:0px}.mt-8{margin-top:2rem}.mb-2{margin-bottom:0.5rem}.block{display:block}.flex{display:flex}.grid{display:grid}.hidden{display:none}.h-16{height:4rem}.h-full{height:100%}.h-10{height:2.5rem}.h-8{height:2rem}.h-px{height:1px}.h-2\.5{height:0.625rem}.h-1{height:0.25rem}.min-h-screen{min-height:100vh}.w-full{width:100%}.w-10{width:2.5rem}.w-12{width:3rem}.w-px{width:1px}.w-8{width:2rem}.w-2\.5{width:0.625rem}.max-w-7xl{max-width:80rem}.max-w-2xl{max-width:42rem}.max-w-4xl{max-width:56rem}.max-w-3xl{max-width:48rem}.max-w-xl{max-width:36rem}.flex-shrink-0{flex-shrink:0}.-translate-x-1\/2{--tw-translate-x:-50%;transform:translate(var(--tw-translate-x), var(--tw-translate-y)) rotate(var(--tw-rotate)) skewX(var(--tw-skew-x)) skewY(var(--tw-skew-y)) scaleX(var(--tw-scale-x)) scaleY(var(--tw-scale-y))}.grid-cols-2{grid-template-columns:repeat(2, minmax(0, 1fr))}.flex-col{flex-direction:column}.flex-wrap{flex-wrap:wrap}.items-start{align-items:flex-start}.items-center{align-items:center}.justify-center{justify-content:center}.justify-between{justify-content:space-between}.gap-8{gap:2rem}.gap-2{gap:0.5rem}.gap-2\.5{gap:0.625rem}.gap-4{gap:1rem}.gap-16{gap:4rem}.gap-0{gap:0px}.gap-3{gap:0.75rem}.gap-6{gap:1.5rem}.space-y-6 > :not([hidden]) ~ :not([hidden]){--tw-space-y-reverse:0;margin-top:calc(1.5rem * calc(1 - var(--tw-space-y-reverse)));margin-bottom:calc(1.5rem * var(--tw-space-y-reverse))}.space-y-2\.5 > :not([hidden]) ~ :not([hidden]){--tw-space-y-reverse:0;margin-top:calc(0.625rem * calc(1 - var(--tw-space-y-reverse)));margin-bottom:calc(0.625rem * var(--tw-space-y-reverse))}.space-y-0 > :not([hidden]) ~ :not([hidden]){--tw-space-y-reverse:0;margin-top:calc(0px * calc(1 - var(--tw-space-y-reverse)));margin-bottom:calc(0px * var(--tw-space-y-reverse))}.overflow-hidden{overflow:hidden}.rounded-sm{border-radius:0.125rem}.rounded-full{border-radius:9999px}.border{border-width:1px}.border-y{border-top-width:1px;border-bottom-width:1px}.border-t{border-top-width:1px}.border-b{border-bottom-width:1px}.border-r{border-right-width:1px}.border-neutral-800{--tw-border-opacity:1;border-color:rgb(38 38 38 / var(--tw-border-opacity, 1))}.border-neutral-700{--tw-border-opacity:1;border-color:rgb(64 64 64 / var(--tw-border-opacity, 1))}.border-neutral-800\/50{border-color:rgb(38 38 38 / 0.5)}.bg-white{--tw-bg-opacity:1;background-color:rgb(255 255 255 / var(--tw-bg-opacity, 1))}.bg-black\/95{background-color:rgb(0 0 0 / 0.95)}.bg-brand-dark{--tw-bg-opacity:1;background-color:rgb(10 10 10 / var(--tw-bg-opacity, 1))}.bg-neutral-700{--tw-bg-opacity:1;background-color:rgb(64 64 64 / var(--tw-bg-opacity, 1))}.bg-neutral-800{--tw-bg-opacity:1;background-color:rgb(38 38 38 / var(--tw-bg-opacity, 1))}.bg-neutral-900{--tw-bg-opacity:1;background-color:rgb(23 23 23 / var(--tw-bg-opacity, 1))}.bg-brand-black{--tw-bg-opacity:1;background-color:rgb(5 5 5 / var(--tw-bg-opacity, 1))}.bg-green-500{--tw-bg-opacity:1;background-color:rgb(34 197 94 / var(--tw-bg-opacity, 1))}.bg-neutral-900\/50{background-color:rgb(23 23 23 / 0.5)}.bg-neutral-600{--tw-bg-opacity:1;background-color:rgb(82 82 82 / var(--tw-bg-opacity, 1))}.bg-gradient-to-r{background-image:linear-gradient(to right, var(--tw-gradient-stops))}.bg-gradient-to-t{background-image:linear-gradient(to top, var(--tw-gradient-stops))}.bg-gradient-to-b{background-image:linear-gradient(to bottom, var(--tw-gradient-stops))}.from-brand-black{--tw-gradient-from:#050505 var(--tw-gradient-from-position);--tw-gradient-to:rgb(5 5 5 / 0) var(--tw-gradient-to-position);--tw-gradient-stops:var(--tw-gradient-from), var(--tw-gradient-to)}.from-brand-black\/60{--tw-gradient-from:rgb(5 5 5 / 0.6) var(--tw-gradient-from-position);--tw-gradient-to:rgb(5 5 5 / 0) var(--tw-gradient-to-position);--tw-gradient-stops:var(--tw-gradient-from), var(--tw-gradient-to)}.from-neutral-600{--tw-gradient-from:#525252 var(--tw-gradient-from-position);--tw-gradient-to:rgb(82 82 82 / 0) var(--tw-gradient-to-position);--tw-gradient-stops:var(--tw-gradient-from), var(--tw-gradient-to)}.via-brand-black\/80{--tw-gradient-to:rgb(5 5 5 / 0)  var(--tw-gradient-to-position);--tw-gradient-stops:var(--tw-gradient-from), rgb(5 5 5 / 0.8) var(--tw-gradient-via-position), var(--tw-gradient-to)}.to-transparent{--tw-gradient-to:transparent var(--tw-gradient-to-position)}.object-cover{object-fit:cover}.p-6{padding:1.5rem}.p-8{padding:2rem}.px-5{padding-left:1.25rem;padding-right:1.25rem}.px-6{padding-left:1.5rem;padding-right:1.5rem}.py-2\.5{padding-top:0.625rem;padding-bottom:0.625rem}.px-8{padding-left:2rem;padding-right:2rem}.py-3{padding-top:0.75rem;padding-bottom:0.75rem}.py-32{padding-top:8rem;padding-bottom:8rem}.py-4{padding-top:1rem;padding-bottom:1rem}.py-6{padding-top:1.5rem;padding-bottom:1.5rem}.px-4{padding-left:1rem;padding-right:1rem}.py-24{padding-top:6rem;padding-bottom:6rem}.py-8{padding-top:2rem;padding-bottom:2rem}.pt-10{padding-top:2.5rem}.pt-12{padding-top:3rem}.text-center{text-align:center}.font-inter{font-family:Inter, sans-serif}.text-sm{font-size:0.875rem;line-height:1.25rem}.text-5xl{font-size:3rem;line-height:1}.text-lg{font-size:1.125rem;line-height:1.75rem}.text-xs{font-size:0.75rem;line-height:1rem}.text-3xl{font-size:1.875rem;line-height:2.25rem}.text-\[10px\]{font-size:10px}.text-base{font-size:1rem;line-height:1.5rem}.text-xl{font-size:1.25rem;line-height:1.75rem}.text-2xl{font-size:1.5rem;line-height:2rem}.text-4xl{font-size:2.25rem;line-height:2.5rem}.font-medium{font-weight:500}.font-semibold{font-weight:600}.font-light{font-weight:300}.font-bold{font-weight:700}.uppercase{text-transform:uppercase}.italic{font-style:italic}.leading-\[0\.95\]{line-height:0.95}.leading-relaxed{line-height:1.625}.tracking-tight{letter-spacing:-0.025em}.tracking-wide{letter-spacing:0.025em}.tracking-tighter{letter-spacing:-0.05em}.tracking-widest{letter-spacing:0.1em}.text-black{--tw-text-opacity:1;color:rgb(0 0 0 / var(--tw-text-opacity, 1))}.text-neutral-400{--tw-text-opacity:1;color:rgb(163 163 163 / var(--tw-text-opacity, 1))}.text-white{--tw-text-opacity:1;color:rgb(255 255 255 / var(--tw-text-opacity, 1))}.text-neutral-500{--tw-text-opacity:1;color:rgb(115 115 115 / var(--tw-text-opacity, 1))}.text-neutral-600{--tw-text-opacity:1;color:rgb(82 82 82 / var(--tw-text-opacity, 1))}.text-neutral-800{--tw-text-opacity:1;color:rgb(38 38 38 / var(--tw-text-opacity, 1))}.text-neutral-300{--tw-text-opacity:1;color:rgb(212 212 212 / var(--tw-text-opacity, 1))}.text-green-500{--tw-text-opacity:1;color:rgb(34 197 94 / var(--tw-text-opacity, 1))}.antialiased{-webkit-font-smoothing:antialiased;-moz-osx-font-smoothing:grayscale}.opacity-30{opacity:0.3}.shadow-\[0_0_8px_rgba\(34\2c 197\2c 94\2c 0\.6\)\]{--tw-shadow:0 0 8px rgba(34,197,94,0.6);--tw-shadow-colored:0 0 8px var(--tw-shadow-color);box-shadow:var(--tw-ring-offset-shadow, 0 0 #0000), var(--tw-ring-shadow, 0 0 #0000), var(--tw-shadow)}.contrast-125{--tw-contrast:contrast(1.25);filter:var(--tw-blur) var(--tw-brightness) var(--tw-contrast) var(--tw-grayscale) var(--tw-hue-rotate) var(--tw-invert) var(--tw-saturate) var(--tw-sepia) var(--tw-drop-shadow)}.grayscale{--tw-grayscale:grayscale(100%);filter:var(--tw-blur) var(--tw-brightness) var(--tw-contrast) var(--tw-grayscale) var(--tw-hue-rotate) var(--tw-invert) var(--tw-saturate) var(--tw-sepia) var(--tw-drop-shadow)}.backdrop-blur-xl{--tw-backdrop-blur:blur(24px);-webkit-backdrop-filter:var(--tw-backdrop-blur) var(--tw-backdrop-brightness) var(--tw-backdrop-contrast) var(--tw-backdrop-grayscale) var(--tw-backdrop-hue-rotate) var(--tw-backdrop-invert) var(--tw-backdrop-opacity) var(--tw-backdrop-saturate) var(--tw-backdrop-sepia);backdrop-filter:var(--tw-backdrop-blur) var(--tw-backdrop-brightness) var(--tw-backdrop-contrast) var(--tw-backdrop-grayscale) var(--tw-backdrop-hue-rotate) var(--tw-backdrop-invert) var(--tw-backdrop-opacity) var(--tw-backdrop-saturate) var(--tw-backdrop-sepia)}.transition-all{transition-property:all;transition-timing-function:cubic-bezier(0.4, 0, 0.2, 1);transition-duration:150ms}.transition-colors{transition-property:color, background-color, border-color, fill, stroke, -webkit-text-decoration-color;transition-property:color, background-color, border-color, text-decoration-color, fill, stroke;transition-property:color, background-color, border-color, text-decoration-color, fill, stroke, -webkit-text-decoration-color;transition-timing-function:cubic-bezier(0.4, 0, 0.2, 1);transition-duration:150ms}.delay-100{transition-delay:100ms}.delay-200{transition-delay:200ms}.delay-300{transition-delay:300ms}.delay-500{transition-delay:500ms}.delay-700{transition-delay:700ms}.duration-200{transition-duration:200ms}.duration-500{transition-duration:500ms}.hover\:border-neutral-500:hover{--tw-border-opacity:1;border-color:rgb(115 115 115 / var(--tw-border-opacity, 1))}.hover\:bg-neutral-200:hover{--tw-bg-opacity:1;background-color:rgb(229 229 229 / var(--tw-bg-opacity, 1))}.hover\:bg-white\/5:hover{background-color:rgb(255 255 255 / 0.05)}.hover\:text-white:hover{--tw-text-opacity:1;color:rgb(255 255 255 / var(--tw-text-opacity, 1))}.active\:scale-95:active{--tw-scale-x:.95;--tw-scale-y:.95;transform:translate(var(--tw-translate-x), var(--tw-translate-y)) rotate(var(--tw-rotate)) skewX(var(--tw-skew-x)) skewY(var(--tw-skew-y)) scaleX(var(--tw-scale-x)) scaleY(var(--tw-scale-y))}.group:hover .group-hover\:bg-neutral-700{--tw-bg-opacity:1;background-color:rgb(64 64 64 / var(--tw-bg-opacity, 1))}.group:hover .group-hover\:text-white{--tw-text-opacity:1;color:rgb(255 255 255 / var(--tw-text-opacity, 1))}@media (min-width: 640px){.sm\:w-auto{width:auto}.sm\:flex-row{flex-direction:row}}@media (min-width: 768px){.md\:col-span-2{grid-column:span 2 / span 2}.md\:col-span-1{grid-column:span 1 / span 1}.md\:col-span-4{grid-column:span 4 / span 4}.md\:ml-\[25\%\]{margin-left:25%}.md\:flex{display:flex}.md\:hidden{display:none}.md\:w-1\/4{width:25%}.md\:w-3\/4{width:75%}.md\:grid-cols-2{grid-template-columns:repeat(2, minmax(0, 1fr))}.md\:grid-cols-4{grid-template-columns:repeat(4, minmax(0, 1fr))}.md\:grid-cols-3{grid-template-columns:repeat(3, minmax(0, 1fr))}.md\:grid-cols-5{grid-template-columns:repeat(5, minmax(0, 1fr))}.md\:flex-row{flex-direction:row}.md\:gap-12{gap:3rem}.md\:gap-0{gap:0px}.md\:border-b-0{border-bottom-width:0px}.md\:border-r{border-right-width:1px}.md\:border-l{border-left-width:1px}.md\:p-10{padding:2.5rem}.md\:p-8{padding:2rem}.md\:py-32{padding-top:8rem;padding-bottom:8rem}.md\:pl-8{padding-left:2rem}.md\:pr-8{padding-right:2rem}.md\:text-8xl{font-size:6rem;line-height:1}.md\:text-xl{font-size:1.25rem;line-height:1.75rem}.md\:text-4xl{font-size:2.25rem;line-height:2.5rem}.md\:text-6xl{font-size:3.75rem;line-height:1}.md\:text-3xl{font-size:1.875rem;line-height:2.25rem}}</style></head>
+			<body class="font-inter antialiased">
+				
+    
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>V V S Avinash Ram | IT Leader &amp; Solutions Architect</title>
+    <script src="https://artifacts-cdn.chatglm.site/https://cdn.tailwindcss.com"></script>
+    <script src="https://code.iconify.design/iconify-icon/1.0.7/iconify-icon.min.js"></script>
+    <link href="https://artifacts-cdn.chatglm.site/https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&amp;display=swap" rel="stylesheet">
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: { inter: ['Inter', 'sans-serif'] },
+                    colors: {
+                        brand: { black: '#050505', dark: '#0a0a0a', gray: '#171717', light: '#e5e5e5' }
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        * { font-family: 'Inter', sans-serif; }
+        html { scroll-behavior: smooth; }
+        body { background: #050505; color: #ffffff; }
+
+        ::selection { background: #ffffff; color: #000000; }
+
+        ::-webkit-scrollbar { width: 8px; }
+        ::-webkit-scrollbar-track { background: #0a0a0a; }
+        ::-webkit-scrollbar-thumb { background: #262626; border-radius: 4px; }
+        ::-webkit-scrollbar-thumb:hover { background: #404040; }
+
+        .bg-grain {
+            position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+            background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 256 256' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='noise'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.65' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23noise)' opacity='0.04'/%3E%3C/svg%3E");
+            mix-blend-mode: overlay; pointer-events: none; z-index: 9999; opacity: 0.5;
+        }
+
+        @keyframes fadeInUp {
+            from { opacity: 0; transform: translateY(30px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+        .animate-fade-in-up {
+            opacity: 0;
+            animation: fadeInUp 0.8s ease-out forwards;
+        }
+        .delay-100 { animation-delay: 100ms; }
+        .delay-200 { animation-delay: 200ms; }
+        .delay-300 { animation-delay: 300ms; }
+        .delay-400 { animation-delay: 400ms; }
+        .delay-500 { animation-delay: 500ms; }
+        .delay-600 { animation-delay: 600ms; }
+        .delay-700 { animation-delay: 700ms; }
+        .delay-800 { animation-delay: 800ms; }
+
+        @keyframes countUp { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
+        .stat-number { animation: countUp 0.6s ease-out forwards; opacity: 0; }
+
+        @keyframes lineGrow {
+            from { height: 0; }
+            to { height: 100%; }
+        }
+        .timeline-line { animation: lineGrow 1.5s ease-out forwards; }
+
+        @keyframes pulse-ring {
+            0% { transform: scale(1); opacity: 1; }
+            100% { transform: scale(2); opacity: 0; }
+        }
+        .pulse-ring::before {
+            content: ''; position: absolute; inset: -4px;
+            border: 1px solid #22c55e; border-radius: 50%;
+            animation: pulse-ring 2s ease-out infinite;
+        }
+
+        .card-hover {
+            transition: all 0.4s cubic-bezier(0.4, 0, 0.2, 1);
+        }
+        .card-hover:hover {
+            transform: translateY(-4px);
+            border-color: #525252;
+            box-shadow: 0 20px 40px -12px rgba(0,0,0,0.5);
+        }
+
+        .skill-bar {
+            transition: width 1.2s cubic-bezier(0.4, 0, 0.2, 1);
+            width: 0;
+        }
+        .skill-bar.active { width: var(--target-width); }
+
+        .nav-link {
+            position: relative;
+            transition: color 0.3s;
+        }
+        .nav-link::after {
+            content: ''; position: absolute; bottom: -4px; left: 0;
+            width: 0; height: 1px; background: #fff;
+            transition: width 0.3s;
+        }
+        .nav-link:hover::after { width: 100%; }
+
+        .marquee-track {
+            display: flex; width: max-content;
+            animation: marquee 30s linear infinite;
+        }
+        @keyframes marquee {
+            0% { transform: translateX(0); }
+            100% { transform: translateX(-50%); }
+        }
+
+        .gradient-text {
+            background: linear-gradient(135deg, #ffffff 0%, #a3a3a3 100%);
+            -webkit-background-clip: text; -webkit-text-fill-color: transparent;
+            background-clip: text;
+        }
+
+        .glow-dot {
+            width: 8px; height: 8px; border-radius: 50%; background: #22c55e;
+            box-shadow: 0 0 8px rgba(34,197,94,0.6);
+        }
+
+        .section-reveal { opacity: 0; transform: translateY(40px); transition: all 0.8s ease-out; }
+        .section-reveal.visible { opacity: 1; transform: translateY(0); }
+    </style>
+
+
+
+    <div class="bg-grain"></div>
+
+    <!-- Navigation -->
+    <nav id="navbar" class="fixed top-0 left-0 right-0 z-50 transition-all duration-500" style="background: rgba(5, 5, 5, 0.85); backdrop-filter: blur(12px); border-bottom: 1px solid rgb(38, 38, 38);">
+        <div class="max-w-7xl mx-auto px-6 h-16 flex items-center justify-between">
+            <a href="https://chat.z.ai/space/w135q5aebus0-art#hero" class="text-sm font-semibold tracking-tight uppercase">AVINASH RAM</a>
+            <div class="hidden md:flex items-center gap-8">
+                <a href="https://chat.z.ai/space/w135q5aebus0-art#about" class="nav-link text-sm font-medium tracking-wide text-neutral-400 hover:text-white">About</a>
+                <a href="https://chat.z.ai/space/w135q5aebus0-art#impact" class="nav-link text-sm font-medium tracking-wide text-neutral-400 hover:text-white">Impact</a>
+                <a href="https://chat.z.ai/space/w135q5aebus0-art#expertise" class="nav-link text-sm font-medium tracking-wide text-neutral-400 hover:text-white">Expertise</a>
+                <a href="https://chat.z.ai/space/w135q5aebus0-art#experience" class="nav-link text-sm font-medium tracking-wide text-neutral-400 hover:text-white">Experience</a>
+                <a href="https://chat.z.ai/space/w135q5aebus0-art#certifications" class="nav-link text-sm font-medium tracking-wide text-neutral-400 hover:text-white">Certifications</a>
+                <a href="https://chat.z.ai/space/w135q5aebus0-art#contact" class="bg-white text-black text-sm font-semibold tracking-wide uppercase px-5 py-2.5 rounded-sm hover:bg-neutral-200 active:scale-95 transition-all duration-200">Contact</a>
+            </div>
+            <button id="mobileMenuBtn" class="md:hidden text-white">
+                <iconify-icon icon="lucide:menu" width="24" height="24"><template shadowrootmode="open"><style data-style="data-style">:host{display:inline-block;vertical-align:0}span,svg{display:block}</style><svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 5h16M4 12h16M4 19h16"></path></svg></template></iconify-icon>
+            </button>
+        </div>
+        <!-- Mobile Menu -->
+        <div id="mobileMenu" class="hidden md:hidden bg-black/95 backdrop-blur-xl border-t border-neutral-800">
+            <div class="px-6 py-6 flex flex-col gap-4">
+                <a href="https://chat.z.ai/space/w135q5aebus0-art#about" class="text-sm font-medium text-neutral-400 hover:text-white transition-colors mobile-link">About</a>
+                <a href="https://chat.z.ai/space/w135q5aebus0-art#impact" class="text-sm font-medium text-neutral-400 hover:text-white transition-colors mobile-link">Impact</a>
+                <a href="https://chat.z.ai/space/w135q5aebus0-art#expertise" class="text-sm font-medium text-neutral-400 hover:text-white transition-colors mobile-link">Expertise</a>
+                <a href="https://chat.z.ai/space/w135q5aebus0-art#experience" class="text-sm font-medium text-neutral-400 hover:text-white transition-colors mobile-link">Experience</a>
+                <a href="https://chat.z.ai/space/w135q5aebus0-art#certifications" class="text-sm font-medium text-neutral-400 hover:text-white transition-colors mobile-link">Certifications</a>
+                <a href="https://chat.z.ai/space/w135q5aebus0-art#contact" class="bg-white text-black text-sm font-semibold tracking-wide uppercase px-5 py-3 rounded-sm text-center mt-2 mobile-link">Contact</a>
+            </div>
+        </div>
+    </nav>
+
+    <!-- Hero Section -->
+    <section id="hero" class="relative min-h-screen flex items-center justify-center overflow-hidden">
+        <!-- Background Image -->
+        <div class="absolute inset-0 z-0">
+            <img src="https://artifacts-cdn.chatglm.site/https://picsum.photos/seed/techleader2024/1920/1080.jpg" alt="" class="w-full h-full object-cover opacity-30 grayscale contrast-125" onerror="this.style.display=&#39;none&#39;">
+            <div class="absolute inset-0 bg-gradient-to-t from-brand-black via-brand-black/80 to-transparent"></div>
+            <div class="absolute inset-0 bg-gradient-to-r from-brand-black/60 to-transparent"></div>
+        </div>
+
+        <div class="relative z-10 max-w-7xl mx-auto px-6 py-32 w-full">
+            <div class="max-w-4xl">
+                <!-- Status Badge -->
+                <div class="animate-fade-in-up flex items-center gap-2.5 mb-8">
+                    <div class="relative pulse-ring">
+                        <div class="glow-dot"></div>
+                    </div>
+                    <span class="text-xs font-semibold tracking-widest uppercase text-neutral-400">Available for Opportunities</span>
+                </div>
+
+                <!-- Name -->
+                <h1 class="animate-fade-in-up delay-100 text-5xl md:text-8xl font-semibold tracking-tighter leading-[0.95] mb-6">
+                    <span class="gradient-text">V V S</span><br>
+                    <span class="gradient-text">Avinash Ram</span>
+                </h1>
+
+                <!-- Title -->
+                <p class="animate-fade-in-up delay-200 text-lg md:text-xl font-light text-neutral-400 leading-relaxed max-w-2xl mb-10">
+                    IT Leader &amp; Solutions Architect — Specializing in Automation, RPA, DevOps, IoT &amp; Non-Functional Engineering. Driving scalable, revenue-generating solutions for global enterprises.
+                </p>
+
+                <!-- CTA Buttons -->
+                <div class="animate-fade-in-up delay-300 flex flex-wrap gap-4">
+                    <a href="https://chat.z.ai/space/w135q5aebus0-art#contact" class="bg-white text-black text-sm font-semibold tracking-wide uppercase px-8 py-4 rounded-sm hover:bg-neutral-200 active:scale-95 transition-all duration-200 flex items-center gap-2">
+                        Get in Touch
+                        <iconify-icon icon="lucide:arrow-right" width="16" height="16"><template shadowrootmode="open"><style data-style="data-style">:host{display:inline-block;vertical-align:0}span,svg{display:block}</style><svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 12h14m-7-7l7 7l-7 7"></path></svg></template></iconify-icon>
+                    </a>
+                    <a href="https://chat.z.ai/space/w135q5aebus0-art#experience" class="border border-neutral-700 text-white text-sm font-semibold tracking-wide uppercase px-8 py-4 rounded-sm hover:border-neutral-500 hover:bg-white/5 active:scale-95 transition-all duration-200">
+                        View Experience
+                    </a>
+                </div>
+
+                <!-- Quick Stats -->
+                <div class="animate-fade-in-up delay-500 mt-16 grid grid-cols-2 md:grid-cols-4 gap-8 md:gap-12 pt-10 border-t border-neutral-800">
+                    <div>
+                        <div class="text-3xl md:text-4xl font-semibold tracking-tight stat-number" style="animation-delay: 0.8s;">$125M+</div>
+                        <div class="text-xs font-medium tracking-widest uppercase text-neutral-500 mt-1">Revenue Delivered</div>
+                    </div>
+                    <div>
+                        <div class="text-3xl md:text-4xl font-semibold tracking-tight stat-number" style="animation-delay: 1s;">85+</div>
+                        <div class="text-xs font-medium tracking-widest uppercase text-neutral-500 mt-1">Clients Won</div>
+                    </div>
+                    <div>
+                        <div class="text-3xl md:text-4xl font-semibold tracking-tight stat-number" style="animation-delay: 1.2s;">10+</div>
+                        <div class="text-xs font-medium tracking-widest uppercase text-neutral-500 mt-1">Years Experience</div>
+                    </div>
+                    <div>
+                        <div class="text-3xl md:text-4xl font-semibold tracking-tight stat-number" style="animation-delay: 1.4s;">5+</div>
+                        <div class="text-xs font-medium tracking-widest uppercase text-neutral-500 mt-1">Industry Verticals</div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Scroll Indicator -->
+        <div class="absolute bottom-8 left-1/2 -translate-x-1/2 z-10 animate-fade-in-up delay-700 flex flex-col items-center gap-2">
+            <span class="text-[10px] font-semibold tracking-widest uppercase text-neutral-600">Scroll</span>
+            <div class="w-px h-8 bg-gradient-to-b from-neutral-600 to-transparent"></div>
+        </div>
+    </section>
+
+    <!-- Marquee Banner -->
+    <div class="border-y border-neutral-800 py-4 overflow-hidden bg-brand-dark">
+        <div class="marquee-track">
+            <span class="flex items-center gap-8 px-4 text-xs font-semibold tracking-widest uppercase text-neutral-600">
+                <span>Automation</span><span class="text-neutral-800">✦</span>
+                <span>RPA</span><span class="text-neutral-800">✦</span>
+                <span>DevOps</span><span class="text-neutral-800">✦</span>
+                <span>IoT</span><span class="text-neutral-800">✦</span>
+                <span>Quality Engineering</span><span class="text-neutral-800">✦</span>
+                <span>CI/CD</span><span class="text-neutral-800">✦</span>
+                <span>Agile</span><span class="text-neutral-800">✦</span>
+                <span>AI-Powered Testing</span><span class="text-neutral-800">✦</span>
+                <span>Cloud-Native</span><span class="text-neutral-800">✦</span>
+                <span>Microservices</span><span class="text-neutral-800">✦</span>
+                <span>Cybersecurity</span><span class="text-neutral-800">✦</span>
+            </span>
+            <span class="flex items-center gap-8 px-4 text-xs font-semibold tracking-widest uppercase text-neutral-600">
+                <span>Automation</span><span class="text-neutral-800">✦</span>
+                <span>RPA</span><span class="text-neutral-800">✦</span>
+                <span>DevOps</span><span class="text-neutral-800">✦</span>
+                <span>IoT</span><span class="text-neutral-800">✦</span>
+                <span>Quality Engineering</span><span class="text-neutral-800">✦</span>
+                <span>CI/CD</span><span class="text-neutral-800">✦</span>
+                <span>Agile</span><span class="text-neutral-800">✦</span>
+                <span>AI-Powered Testing</span><span class="text-neutral-800">✦</span>
+                <span>Cloud-Native</span><span class="text-neutral-800">✦</span>
+                <span>Microservices</span><span class="text-neutral-800">✦</span>
+                <span>Cybersecurity</span><span class="text-neutral-800">✦</span>
+            </span>
+        </div>
+    </div>
+
+    <!-- About Section -->
+    <section id="about" class="py-24 md:py-32 section-reveal visible">
+        <div class="max-w-7xl mx-auto px-6">
+            <div class="grid md:grid-cols-2 gap-16 items-start">
+                <!-- Left: Label + Summary -->
+                <div>
+                    <span class="text-[10px] font-bold tracking-widest uppercase text-neutral-500 mb-4 block">01 — About</span>
+                    <h2 class="text-3xl md:text-4xl font-semibold tracking-tight mb-8">Building the bridge<br>between technology<br>&amp; business value</h2>
+                    <div class="w-12 h-px bg-neutral-700 mb-8"></div>
+                    <p class="text-base font-light text-neutral-400 leading-relaxed">
+                        Proven IT leader with over a decade of experience driving transformation. Adept at aligning cutting-edge technologies with client objectives to deliver scalable, efficient, and revenue-generating solutions. Track record of winning high-value deals, developing technical strategies, and fostering global client relationships.
+                    </p>
+                    <p class="text-base font-light text-neutral-400 leading-relaxed mt-4">
+                        Specializing in Automation, RPA, DevOps, IoT, Non-Functional Engineering and Agile methodologies — with a relentless focus on innovation and business transformation.
+                    </p>
+                </div>
+
+                <!-- Right: Contact Quick Info -->
+                <div class="space-y-6">
+                    <div class="bg-neutral-900 border border-neutral-800 rounded-sm p-6 card-hover">
+                        <div class="flex items-start gap-4">
+                            <div class="w-10 h-10 rounded-full bg-neutral-800 flex items-center justify-center flex-shrink-0 mt-0.5">
+                                <iconify-icon icon="lucide:mail" width="18" height="18" class="text-neutral-400"><template shadowrootmode="open"><style data-style="data-style">:host{display:inline-block;vertical-align:0}span,svg{display:block}</style><svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"><path d="m22 7l-8.991 5.727a2 2 0 0 1-2.009 0L2 7"></path><rect width="20" height="16" x="2" y="4" rx="2"></rect></g></svg></template></iconify-icon>
+                            </div>
+                            <div>
+                                <div class="text-[10px] font-bold tracking-widest uppercase text-neutral-600 mb-1">Email</div>
+                                <a href="mailto:ramavinash09@gmail.com" class="text-sm font-medium text-neutral-300 hover:text-white transition-colors">ramavinash09@gmail.com</a>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="bg-neutral-900 border border-neutral-800 rounded-sm p-6 card-hover">
+                        <div class="flex items-start gap-4">
+                            <div class="w-10 h-10 rounded-full bg-neutral-800 flex items-center justify-center flex-shrink-0 mt-0.5">
+                                <iconify-icon icon="lucide:phone" width="18" height="18" class="text-neutral-400"><template shadowrootmode="open"><style data-style="data-style">:host{display:inline-block;vertical-align:0}span,svg{display:block}</style><svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13.832 16.568a1 1 0 0 0 1.213-.303l.355-.465A2 2 0 0 1 17 15h3a2 2 0 0 1 2 2v3a2 2 0 0 1-2 2A18 18 0 0 1 2 4a2 2 0 0 1 2-2h3a2 2 0 0 1 2 2v3a2 2 0 0 1-.8 1.6l-.468.351a1 1 0 0 0-.292 1.233a14 14 0 0 0 6.392 6.384"></path></svg></template></iconify-icon>
+                            </div>
+                            <div>
+                                <div class="text-[10px] font-bold tracking-widest uppercase text-neutral-600 mb-1">Phone</div>
+                                <a href="tel:+919100338277" class="text-sm font-medium text-neutral-300 hover:text-white transition-colors">+91 910 033 8277</a>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="bg-neutral-900 border border-neutral-800 rounded-sm p-6 card-hover">
+                        <div class="flex items-start gap-4">
+                            <div class="w-10 h-10 rounded-full bg-neutral-800 flex items-center justify-center flex-shrink-0 mt-0.5">
+                                <iconify-icon icon="lucide:map-pin" width="18" height="18" class="text-neutral-400"><template shadowrootmode="open"><style data-style="data-style">:host{display:inline-block;vertical-align:0}span,svg{display:block}</style><svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"><path d="M20 10c0 4.993-5.539 10.193-7.399 11.799a1 1 0 0 1-1.202 0C9.539 20.193 4 14.993 4 10a8 8 0 0 1 16 0"></path><circle cx="12" cy="10" r="3"></circle></g></svg></template></iconify-icon>
+                            </div>
+                            <div>
+                                <div class="text-[10px] font-bold tracking-widest uppercase text-neutral-600 mb-1">Location</div>
+                                <span class="text-sm font-medium text-neutral-300">Hyderabad, India</span>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="bg-neutral-900 border border-neutral-800 rounded-sm p-6 card-hover">
+                        <div class="flex items-start gap-4">
+                            <div class="w-10 h-10 rounded-full bg-neutral-800 flex items-center justify-center flex-shrink-0 mt-0.5">
+                                <iconify-icon icon="lucide:linkedin" width="18" height="18" class="text-neutral-400"><template shadowrootmode="open"><style data-style="data-style">:host{display:inline-block;vertical-align:0}span,svg{display:block}</style><svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"><path d="M16 8a6 6 0 0 1 6 6v7h-4v-7a2 2 0 0 0-2-2a2 2 0 0 0-2 2v7h-4v-7a6 6 0 0 1 6-6M2 9h4v12H2z"></path><circle cx="4" cy="4" r="2"></circle></g></svg></template></iconify-icon>
+                            </div>
+                            <div>
+                                <div class="text-[10px] font-bold tracking-widest uppercase text-neutral-600 mb-1">LinkedIn</div>
+                                <a href="https://www.linkedin.com/in/v-v-s-avinash-ram-04a23059/" target="_blank" class="text-sm font-medium text-neutral-300 hover:text-white transition-colors">v-v-s-avinash-ram</a>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- Impact Section -->
+    <section id="impact" class="py-24 md:py-32 border-t border-neutral-800 section-reveal">
+        <div class="max-w-7xl mx-auto px-6">
+            <span class="text-[10px] font-bold tracking-widest uppercase text-neutral-500 mb-4 block">02 — Impact</span>
+            <h2 class="text-3xl md:text-4xl font-semibold tracking-tight mb-16">Track record that<br>speaks for itself</h2>
+
+            <div class="grid md:grid-cols-3 gap-0 border border-neutral-800 rounded-sm overflow-hidden">
+                <!-- Impact Card 1 -->
+                <div class="p-8 md:p-10 border-b md:border-b-0 md:border-r border-neutral-800 card-hover bg-brand-black">
+                    <div class="text-5xl md:text-6xl font-semibold tracking-tighter mb-4 text-white">$125M<span class="text-neutral-600">+</span></div>
+                    <div class="w-8 h-px bg-neutral-700 mb-4"></div>
+                    <p class="text-sm font-light text-neutral-400 leading-relaxed">Revenue delivered through strategic pre-sales engagements, winning proposals, and multi-year client relationships across global markets.</p>
+                </div>
+                <!-- Impact Card 2 -->
+                <div class="p-8 md:p-10 border-b md:border-b-0 md:border-r border-neutral-800 card-hover bg-brand-black">
+                    <div class="text-5xl md:text-6xl font-semibold tracking-tighter mb-4 text-white">85<span class="text-neutral-600">+</span></div>
+                    <div class="w-8 h-px bg-neutral-700 mb-4"></div>
+                    <p class="text-sm font-light text-neutral-400 leading-relaxed">New clients secured across BFSI, Retail, Aviation, Logistics, and Media — including Fortune 500 organizations in US, UK, and European markets.</p>
+                </div>
+                <!-- Impact Card 3 -->
+                <div class="p-8 md:p-10 card-hover bg-brand-black">
+                    <div class="text-5xl md:text-6xl font-semibold tracking-tighter mb-4 text-white">5<span class="text-neutral-600">+</span></div>
+                    <div class="w-8 h-px bg-neutral-700 mb-4"></div>
+                    <p class="text-sm font-light text-neutral-400 leading-relaxed">Industry verticals served — Banking, Insurance, Retail, Aviation, and Digital Transformation — with tailored QE solutions for each domain.</p>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- Core Competencies Section -->
+    <section id="expertise" class="py-24 md:py-32 border-t border-neutral-800 section-reveal">
+        <div class="max-w-7xl mx-auto px-6">
+            <div class="grid md:grid-cols-2 gap-16">
+                <div>
+                    <span class="text-[10px] font-bold tracking-widest uppercase text-neutral-500 mb-4 block">03 — Expertise</span>
+                    <h2 class="text-3xl md:text-4xl font-semibold tracking-tight mb-6">Core<br>competencies</h2>
+                    <div class="w-12 h-px bg-neutral-700 mb-8"></div>
+                    <p class="text-base font-light text-neutral-400 leading-relaxed">
+                        A comprehensive skill set spanning solution design, business development, technical consulting, and delivery — built over a decade of serving global enterprises.
+                    </p>
+                </div>
+                <div>
+                    <div class="grid grid-cols-2 gap-3">
+                        <!-- Skill Cards -->
+                        <div class="bg-neutral-900 border border-neutral-800 rounded-sm px-5 py-4 card-hover group">
+                            <iconify-icon icon="lucide:lightbulb" width="18" height="18" class="text-neutral-500 group-hover:text-white transition-colors mb-3 block"><template shadowrootmode="open"><style data-style="data-style">:host{display:inline-block;vertical-align:0}span,svg{display:block}</style><svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 14c.2-1 .7-1.7 1.5-2.5c1-.9 1.5-2.2 1.5-3.5A6 6 0 0 0 6 8c0 1 .2 2.2 1.5 3.5c.7.7 1.3 1.5 1.5 2.5m0 4h6m-5 4h4"></path></svg></template></iconify-icon>
+                            <span class="text-sm font-medium text-neutral-300">Solution Design &amp; Proposal</span>
+                        </div>
+                        <div class="bg-neutral-900 border border-neutral-800 rounded-sm px-5 py-4 card-hover group">
+                            <iconify-icon icon="lucide:shield-check" width="18" height="18" class="text-neutral-500 group-hover:text-white transition-colors mb-3 block"><template shadowrootmode="open"><style data-style="data-style">:host{display:inline-block;vertical-align:0}span,svg{display:block}</style><svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"><path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z"></path><path d="m9 12l2 2l4-4"></path></g></svg></template></iconify-icon>
+                            <span class="text-sm font-medium text-neutral-300">Defense</span>
+                        </div>
+                        <div class="bg-neutral-900 border border-neutral-800 rounded-sm px-5 py-4 card-hover group">
+                            <iconify-icon icon="lucide:flask-conical" width="18" height="18" class="text-neutral-500 group-hover:text-white transition-colors mb-3 block"><template shadowrootmode="open"><style data-style="data-style">:host{display:inline-block;vertical-align:0}span,svg{display:block}</style><svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M14 2v6a2 2 0 0 0 .245.96l5.51 10.08A2 2 0 0 1 18 22H6a2 2 0 0 1-1.755-2.96l5.51-10.08A2 2 0 0 0 10 8V2M6.453 15h11.094M8.5 2h7"></path></svg></template></iconify-icon>
+                            <span class="text-sm font-medium text-neutral-300">TCoE &amp; Managed Services</span>
+                        </div>
+                        <div class="bg-neutral-900 border border-neutral-800 rounded-sm px-5 py-4 card-hover group">
+                            <iconify-icon icon="lucide:file-signature" width="18" height="18" class="text-neutral-500 group-hover:text-white transition-colors mb-3 block"><template shadowrootmode="open"><style data-style="data-style">:host{display:inline-block;vertical-align:0}span,svg{display:block}</style><svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"><path d="M14.364 13.634a2 2 0 0 0-.506.854l-.837 2.87a.5.5 0 0 0 .62.62l2.87-.837a2 2 0 0 0 .854-.506l4.013-4.009a1 1 0 0 0-3.004-3.004zm.123-5.776A1 1 0 0 1 14 7V2"></path><path d="M20 19.645V20a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h8a2.4 2.4 0 0 1 1.704.706l2.516 2.516M8 18h1"></path></g></svg></template></iconify-icon>
+                            <span class="text-sm font-medium text-neutral-300">Contract Negotiation</span>
+                        </div>
+                        <div class="bg-neutral-900 border border-neutral-800 rounded-sm px-5 py-4 card-hover group">
+                            <iconify-icon icon="lucide:trending-up" width="18" height="18" class="text-neutral-500 group-hover:text-white transition-colors mb-3 block"><template shadowrootmode="open"><style data-style="data-style">:host{display:inline-block;vertical-align:0}span,svg{display:block}</style><svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"><path d="M16 7h6v6"></path><path d="m22 7l-8.5 8.5l-5-5L2 17"></path></g></svg></template></iconify-icon>
+                            <span class="text-sm font-medium text-neutral-300">Strategic Business Dev</span>
+                        </div>
+                        <div class="bg-neutral-900 border border-neutral-800 rounded-sm px-5 py-4 card-hover group">
+                            <iconify-icon icon="lucide:kanban" width="18" height="18" class="text-neutral-500 group-hover:text-white transition-colors mb-3 block"><template shadowrootmode="open"><style data-style="data-style">:host{display:inline-block;vertical-align:0}span,svg{display:block}</style><svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 3v14m7-14v8m7-8v18"></path></svg></template></iconify-icon>
+                            <span class="text-sm font-medium text-neutral-300">Project Management</span>
+                        </div>
+                        <div class="bg-neutral-900 border border-neutral-800 rounded-sm px-5 py-4 card-hover group">
+                            <iconify-icon icon="lucide:messages-square" width="18" height="18" class="text-neutral-500 group-hover:text-white transition-colors mb-3 block"><template shadowrootmode="open"><style data-style="data-style">:host{display:inline-block;vertical-align:0}span,svg{display:block}</style><svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M16 10a2 2 0 0 1-2 2H6.828a2 2 0 0 0-1.414.586l-2.202 2.202A.71.71 0 0 1 2 14.286V4a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2zm4-1a2 2 0 0 1 2 2v10.286a.71.71 0 0 1-1.212.502l-2.202-2.202A2 2 0 0 0 17.172 19H10a2 2 0 0 1-2-2v-1"></path></svg></template></iconify-icon>
+                            <span class="text-sm font-medium text-neutral-300">Consulting &amp; Advisory</span>
+                        </div>
+                        <div class="bg-neutral-900 border border-neutral-800 rounded-sm px-5 py-4 card-hover group">
+                            <iconify-icon icon="lucide:users" width="18" height="18" class="text-neutral-500 group-hover:text-white transition-colors mb-3 block"><template shadowrootmode="open"><style data-style="data-style">:host{display:inline-block;vertical-align:0}span,svg{display:block}</style><svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2M16 3.128a4 4 0 0 1 0 7.744M22 21v-2a4 4 0 0 0-3-3.87"></path><circle cx="9" cy="7" r="4"></circle></g></svg></template></iconify-icon>
+                            <span class="text-sm font-medium text-neutral-300">Account Management</span>
+                        </div>
+                        <div class="bg-neutral-900 border border-neutral-800 rounded-sm px-5 py-4 card-hover group">
+                            <iconify-icon icon="lucide:calculator" width="18" height="18" class="text-neutral-500 group-hover:text-white transition-colors mb-3 block"><template shadowrootmode="open"><style data-style="data-style">:host{display:inline-block;vertical-align:0}span,svg{display:block}</style><svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"><rect width="16" height="20" x="4" y="2" rx="2"></rect><path d="M8 6h8m0 8v4m0-8h.01M12 10h.01M8 10h.01M12 14h.01M8 14h.01M12 18h.01M8 18h.01"></path></g></svg></template></iconify-icon>
+                            <span class="text-sm font-medium text-neutral-300">Test Estimation Models</span>
+                        </div>
+                        <div class="bg-neutral-900 border border-neutral-800 rounded-sm px-5 py-4 card-hover group">
+                            <iconify-icon icon="lucide:bar-chart-3" width="18" height="18" class="text-neutral-500 group-hover:text-white transition-colors mb-3 block"><template shadowrootmode="open"><style data-style="data-style">:host{display:inline-block;vertical-align:0}span,svg{display:block}</style><svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 3v18h18m-3-4V9m-5 8V5M8 17v-3"></path></svg></template></iconify-icon>
+                            <span class="text-sm font-medium text-neutral-300">Competitive Analysis</span>
+                        </div>
+                        <div class="bg-neutral-900 border border-neutral-800 rounded-sm px-5 py-4 card-hover group">
+                            <iconify-icon icon="lucide:bot" width="18" height="18" class="text-neutral-500 group-hover:text-white transition-colors mb-3 block"><template shadowrootmode="open"><style data-style="data-style">:host{display:inline-block;vertical-align:0}span,svg{display:block}</style><svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"><path d="M12 8V4H8"></path><rect width="16" height="12" x="4" y="8" rx="2"></rect><path d="M2 14h2m16 0h2m-7-1v2m-6-2v2"></path></g></svg></template></iconify-icon>
+                            <span class="text-sm font-medium text-neutral-300">Automation</span>
+                        </div>
+                        <div class="bg-neutral-900 border border-neutral-800 rounded-sm px-5 py-4 card-hover group">
+                            <iconify-icon icon="lucide:lock" width="18" height="18" class="text-neutral-500 group-hover:text-white transition-colors mb-3 block"><template shadowrootmode="open"><style data-style="data-style">:host{display:inline-block;vertical-align:0}span,svg{display:block}</style><svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"><rect width="18" height="11" x="3" y="11" rx="2" ry="2"></rect><path d="M7 11V7a5 5 0 0 1 10 0v4"></path></g></svg></template></iconify-icon>
+                            <span class="text-sm font-medium text-neutral-300">Cybersecurity</span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- Experience Section -->
+    <section id="experience" class="py-24 md:py-32 border-t border-neutral-800 section-reveal">
+        <div class="max-w-7xl mx-auto px-6">
+            <span class="text-[10px] font-bold tracking-widest uppercase text-neutral-500 mb-4 block">04 — Experience</span>
+            <h2 class="text-3xl md:text-4xl font-semibold tracking-tight mb-6">Professional<br>experience</h2>
+            <div class="w-12 h-px bg-neutral-700 mb-16"></div>
+
+            <!-- Career Timeline -->
+            <div class="mb-20">
+                <div class="flex flex-col md:flex-row gap-4 md:gap-0 mb-12">
+                    <div class="md:w-1/4 md:pr-8">
+                        <div class="text-xs font-bold tracking-widest uppercase text-green-500 mb-1">Current</div>
+                        <div class="text-sm font-medium text-neutral-400">Jul 2013 — Present</div>
+                        <div class="text-xs text-neutral-600 mt-1">~11 Years</div>
+                    </div>
+                    <div class="md:w-3/4 md:pl-8 md:border-l border-neutral-800">
+                        <div class="flex items-center gap-3 mb-4">
+                            <div class="w-2.5 h-2.5 rounded-full bg-green-500 shadow-[0_0_8px_rgba(34,197,94,0.6)]"></div>
+                            <h3 class="text-xl font-semibold tracking-tight">Quality Engineering &amp; Solutions Leadership</h3>
+                        </div>
+                        <p class="text-sm font-light text-neutral-400 leading-relaxed mb-8">
+                            Leading end-to-end pre-sales, solution design, and strategic business development for Quality Engineering services across global markets.
+                        </p>
+                    </div>
+                </div>
+
+                <!-- Detailed Capabilities under Current Role -->
+                <div class="grid md:grid-cols-2 gap-6 ml-0 md:ml-[25%] md:pl-8">
+                    <!-- Solution Design & Delivery -->
+                    <div class="bg-neutral-900/50 border border-neutral-800 rounded-sm p-6 card-hover">
+                        <div class="flex items-center gap-3 mb-4">
+                            <div class="w-8 h-8 rounded-full bg-neutral-800 flex items-center justify-center">
+                                <iconify-icon icon="lucide:layers" width="16" height="16" class="text-neutral-400"><template shadowrootmode="open"><style data-style="data-style">:host{display:inline-block;vertical-align:0}span,svg{display:block}</style><svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"><path d="M12.83 2.18a2 2 0 0 0-1.66 0L2.6 6.08a1 1 0 0 0 0 1.83l8.58 3.91a2 2 0 0 0 1.66 0l8.58-3.9a1 1 0 0 0 0-1.83z"></path><path d="M2 12a1 1 0 0 0 .58.91l8.6 3.91a2 2 0 0 0 1.65 0l8.58-3.9A1 1 0 0 0 22 12"></path><path d="M2 17a1 1 0 0 0 .58.91l8.6 3.91a2 2 0 0 0 1.65 0l8.58-3.9A1 1 0 0 0 22 17"></path></g></svg></template></iconify-icon>
+                            </div>
+                            <h4 class="text-sm font-semibold tracking-tight">Solution Design &amp; Delivery</h4>
+                        </div>
+                        <ul class="space-y-2.5">
+                            <li class="text-xs font-light text-neutral-400 leading-relaxed flex gap-2">
+                                <span class="text-neutral-600 mt-1 flex-shrink-0">—</span>
+                                Conceptualized and delivered tailored QE/QA solutions including Functional, Performance, and Security Testing for global clients
+                            </li>
+                            <li class="text-xs font-light text-neutral-400 leading-relaxed flex gap-2">
+                                <span class="text-neutral-600 mt-1 flex-shrink-0">—</span>
+                                Led Proof-of-Concept projects validating QE frameworks and testing accelerators
+                            </li>
+                            <li class="text-xs font-light text-neutral-400 leading-relaxed flex gap-2">
+                                <span class="text-neutral-600 mt-1 flex-shrink-0">—</span>
+                                Created bespoke solutions for BFSI, Retail, Logistics, Media, and Aviation integrating RPA, AI-powered test automation, and cloud-based testing
+                            </li>
+                            <li class="text-xs font-light text-neutral-400 leading-relaxed flex gap-2">
+                                <span class="text-neutral-600 mt-1 flex-shrink-0">—</span>
+                                Delivered workshops showcasing automation frameworks, DevOps CI/CD pipelines, and test management tools
+                            </li>
+                        </ul>
+                    </div>
+
+                    <!-- Proposal & Bid Management -->
+                    <div class="bg-neutral-900/50 border border-neutral-800 rounded-sm p-6 card-hover">
+                        <div class="flex items-center gap-3 mb-4">
+                            <div class="w-8 h-8 rounded-full bg-neutral-800 flex items-center justify-center">
+                                <iconify-icon icon="lucide:file-text" width="16" height="16" class="text-neutral-400"><template shadowrootmode="open"><style data-style="data-style">:host{display:inline-block;vertical-align:0}span,svg{display:block}</style><svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"><path d="M6 22a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h8a2.4 2.4 0 0 1 1.704.706l3.588 3.588A2.4 2.4 0 0 1 20 8v12a2 2 0 0 1-2 2z"></path><path d="M14 2v5a1 1 0 0 0 1 1h5M10 9H8m8 4H8m8 4H8"></path></g></svg></template></iconify-icon>
+                            </div>
+                            <h4 class="text-sm font-semibold tracking-tight">Proposal &amp; Bid Management</h4>
+                        </div>
+                        <ul class="space-y-2.5">
+                            <li class="text-xs font-light text-neutral-400 leading-relaxed flex gap-2">
+                                <span class="text-neutral-600 mt-1 flex-shrink-0">—</span>
+                                Directed end-to-end RFP/RFI response cycles aligned with client business goals and industry best practices
+                            </li>
+                            <li class="text-xs font-light text-neutral-400 leading-relaxed flex gap-2">
+                                <span class="text-neutral-600 mt-1 flex-shrink-0">—</span>
+                                Developed reusable solution templates and automated cost estimation models to streamline proposal delivery
+                            </li>
+                            <li class="text-xs font-light text-neutral-400 leading-relaxed flex gap-2">
+                                <span class="text-neutral-600 mt-1 flex-shrink-0">—</span>
+                                Defended solution approaches during client presentations, resulting in contract wins across US, UK, and European markets
+                            </li>
+                            <li class="text-xs font-light text-neutral-400 leading-relaxed flex gap-2">
+                                <span class="text-neutral-600 mt-1 flex-shrink-0">—</span>
+                                Standardized bid management processes, improving efficiency and increasing win rates globally
+                            </li>
+                        </ul>
+                    </div>
+
+                    <!-- Strategic Account Management -->
+                    <div class="bg-neutral-900/50 border border-neutral-800 rounded-sm p-6 card-hover">
+                        <div class="flex items-center gap-3 mb-4">
+                            <div class="w-8 h-8 rounded-full bg-neutral-800 flex items-center justify-center">
+                                <iconify-icon icon="lucide:target" width="16" height="16" class="text-neutral-400"><template shadowrootmode="open"><style data-style="data-style">:host{display:inline-block;vertical-align:0}span,svg{display:block}</style><svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"><circle cx="12" cy="12" r="10"></circle><circle cx="12" cy="12" r="6"></circle><circle cx="12" cy="12" r="2"></circle></g></svg></template></iconify-icon>
+                            </div>
+                            <h4 class="text-sm font-semibold tracking-tight">Strategic Account Management</h4>
+                        </div>
+                        <ul class="space-y-2.5">
+                            <li class="text-xs font-light text-neutral-400 leading-relaxed flex gap-2">
+                                <span class="text-neutral-600 mt-1 flex-shrink-0">—</span>
+                                Identified white space opportunities expanding into Test Automation, Cloud Migration Testing, API Testing, and Data Validation
+                            </li>
+                            <li class="text-xs font-light text-neutral-400 leading-relaxed flex gap-2">
+                                <span class="text-neutral-600 mt-1 flex-shrink-0">—</span>
+                                Partnered with delivery teams for smooth execution, fostering trust and driving multi-year engagements
+                            </li>
+                            <li class="text-xs font-light text-neutral-400 leading-relaxed flex gap-2">
+                                <span class="text-neutral-600 mt-1 flex-shrink-0">—</span>
+                                Strategically mined accounts to generate new revenue streams across diverse industry verticals
+                            </li>
+                        </ul>
+                    </div>
+
+                    <!-- Consulting & Thought Leadership -->
+                    <div class="bg-neutral-900/50 border border-neutral-800 rounded-sm p-6 card-hover">
+                        <div class="flex items-center gap-3 mb-4">
+                            <div class="w-8 h-8 rounded-full bg-neutral-800 flex items-center justify-center">
+                                <iconify-icon icon="lucide:graduation-cap" width="16" height="16" class="text-neutral-400"><template shadowrootmode="open"><style data-style="data-style">:host{display:inline-block;vertical-align:0}span,svg{display:block}</style><svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"><path d="M21.42 10.922a1 1 0 0 0-.019-1.838L12.83 5.18a2 2 0 0 0-1.66 0L2.6 9.08a1 1 0 0 0 0 1.832l8.57 3.908a2 2 0 0 0 1.66 0zM22 10v6"></path><path d="M6 12.5V16a6 3 0 0 0 12 0v-3.5"></path></g></svg></template></iconify-icon>
+                            </div>
+                            <h4 class="text-sm font-semibold tracking-tight">Consulting &amp; Thought Leadership</h4>
+                        </div>
+                        <ul class="space-y-2.5">
+                            <li class="text-xs font-light text-neutral-400 leading-relaxed flex gap-2">
+                                <span class="text-neutral-600 mt-1 flex-shrink-0">—</span>
+                                Delivered thought leadership on AI-driven test automation, cloud-native testing tools, and RPA frameworks
+                            </li>
+                            <li class="text-xs font-light text-neutral-400 leading-relaxed flex gap-2">
+                                <span class="text-neutral-600 mt-1 flex-shrink-0">—</span>
+                                Championed DevOps integration into QE engagements enabling seamless testing within CI/CD pipelines
+                            </li>
+                            <li class="text-xs font-light text-neutral-400 leading-relaxed flex gap-2">
+                                <span class="text-neutral-600 mt-1 flex-shrink-0">—</span>
+                                Advised clients on transitioning from Waterfall to Agile and Hybrid QE approaches for faster time-to-market
+                            </li>
+                        </ul>
+                    </div>
+
+                    <!-- Technical Advisory -->
+                    <div class="bg-neutral-900/50 border border-neutral-800 rounded-sm p-6 card-hover md:col-span-2">
+                        <div class="flex items-center gap-3 mb-4">
+                            <div class="w-8 h-8 rounded-full bg-neutral-800 flex items-center justify-center">
+                                <iconify-icon icon="lucide:cpu" width="16" height="16" class="text-neutral-400"><template shadowrootmode="open"><style data-style="data-style">:host{display:inline-block;vertical-align:0}span,svg{display:block}</style><svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"><path d="M12 20v2m0-20v2m5 16v2m0-20v2M2 12h2m-2 5h2M2 7h2m16 5h2m-2 5h2M20 7h2M7 20v2M7 2v2"></path><rect width="16" height="16" x="4" y="4" rx="2"></rect><rect width="8" height="8" x="8" y="8" rx="1"></rect></g></svg></template></iconify-icon>
+                            </div>
+                            <h4 class="text-sm font-semibold tracking-tight">Technical Advisory &amp; Architecture</h4>
+                        </div>
+                        <div class="grid md:grid-cols-2 gap-6">
+                            <ul class="space-y-2.5">
+                                <li class="text-xs font-light text-neutral-400 leading-relaxed flex gap-2">
+                                    <span class="text-neutral-600 mt-1 flex-shrink-0">—</span>
+                                    Advised clients across Banking, Insurance, Retail, Aviation on shift-left testing strategies improving early defect detection and reducing costs
+                                </li>
+                                <li class="text-xs font-light text-neutral-400 leading-relaxed flex gap-2">
+                                    <span class="text-neutral-600 mt-1 flex-shrink-0">—</span>
+                                    Pioneered frameworks for testing microservices, APIs, and cloud-native applications ensuring robustness and scalability
+                                </li>
+                            </ul>
+                            <ul class="space-y-2.5">
+                                <li class="text-xs font-light text-neutral-400 leading-relaxed flex gap-2">
+                                    <span class="text-neutral-600 mt-1 flex-shrink-0">—</span>
+                                    Partnered with leading tool providers to recommend and implement UiPath, Selenium, Appium, and LoadRunner tailored to client environments
+                                </li>
+                                <li class="text-xs font-light text-neutral-400 leading-relaxed flex gap-2">
+                                    <span class="text-neutral-600 mt-1 flex-shrink-0">—</span>
+                                    Designed and executed PoC projects ensuring technical feasibility and business alignment for Fortune 500 clients
+                                </li>
+                            </ul>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Earlier Roles -->
+            <div class="space-y-0 border-t border-neutral-800 pt-12">
+                <div class="flex flex-col md:flex-row gap-4 md:gap-0 py-8 border-b border-neutral-800/50">
+                    <div class="md:w-1/4 md:pr-8">
+                        <div class="text-sm font-medium text-neutral-400">May 2011 — May 2013</div>
+                        <div class="text-xs text-neutral-600 mt-1">2 Years</div>
+                    </div>
+                    <div class="md:w-3/4 md:pl-8 md:border-l border-neutral-800">
+                        <div class="flex items-center gap-3">
+                            <div class="w-2.5 h-2.5 rounded-full bg-neutral-600"></div>
+                            <h3 class="text-lg font-medium tracking-tight text-neutral-300">Quality Engineering &amp; Assurance</h3>
+                        </div>
+                    </div>
+                </div>
+                <div class="flex flex-col md:flex-row gap-4 md:gap-0 py-8">
+                    <div class="md:w-1/4 md:pr-8">
+                        <div class="text-sm font-medium text-neutral-400">Mar 2008 — Apr 2011</div>
+                        <div class="text-xs text-neutral-600 mt-1">3 Years</div>
+                    </div>
+                    <div class="md:w-3/4 md:pl-8 md:border-l border-neutral-800">
+                        <div class="flex items-center gap-3">
+                            <div class="w-2.5 h-2.5 rounded-full bg-neutral-600"></div>
+                            <h3 class="text-lg font-medium tracking-tight text-neutral-300">Quality Engineering &amp; Assurance</h3>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <p class="text-xs text-neutral-600 mt-8 italic">Note: Role titles for earlier positions shown generically as company/role specifics were not captured in source document. Updated upon request with accurate details.</p>
+        </div>
+    </section>
+
+    <!-- Industries Served -->
+    <section class="py-24 md:py-32 border-t border-neutral-800 section-reveal">
+        <div class="max-w-7xl mx-auto px-6">
+            <span class="text-[10px] font-bold tracking-widest uppercase text-neutral-500 mb-4 block">05 — Industries</span>
+            <h2 class="text-3xl md:text-4xl font-semibold tracking-tight mb-16">Verticals<br>served</h2>
+
+            <div class="grid grid-cols-2 md:grid-cols-5 gap-0 border border-neutral-800 rounded-sm overflow-hidden">
+                <div class="p-6 md:p-8 border-b md:border-b-0 border-r border-neutral-800 flex flex-col items-center justify-center text-center card-hover bg-brand-black">
+                    <iconify-icon icon="lucide:landmark" width="28" height="28" class="text-neutral-500 mb-3"><template shadowrootmode="open"><style data-style="data-style">:host{display:inline-block;vertical-align:0}span,svg{display:block}</style><svg xmlns="http://www.w3.org/2000/svg" width="28" height="28" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 18v-7m1.119-8.795a2 2 0 0 1 1.762 0l7.84 3.846A.5.5 0 0 1 20.5 7h-17a.5.5 0 0 1-.22-.949zM14 18v-7m4 7v-7M3 22h18M6 18v-7"></path></svg></template></iconify-icon>
+                    <span class="text-sm font-medium text-neutral-300">Banking</span>
+                </div>
+                <div class="p-6 md:p-8 border-b md:border-b-0 border-r border-neutral-800 flex flex-col items-center justify-center text-center card-hover bg-brand-black">
+                    <iconify-icon icon="lucide:shield" width="28" height="28" class="text-neutral-500 mb-3"><template shadowrootmode="open"><style data-style="data-style">:host{display:inline-block;vertical-align:0}span,svg{display:block}</style><svg xmlns="http://www.w3.org/2000/svg" width="28" height="28" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z"></path></svg></template></iconify-icon>
+                    <span class="text-sm font-medium text-neutral-300">Insurance</span>
+                </div>
+                <div class="p-6 md:p-8 border-b md:border-b-0 border-r border-neutral-800 flex flex-col items-center justify-center text-center card-hover bg-brand-black">
+                    <iconify-icon icon="lucide:shopping-bag" width="28" height="28" class="text-neutral-500 mb-3"><template shadowrootmode="open"><style data-style="data-style">:host{display:inline-block;vertical-align:0}span,svg{display:block}</style><svg xmlns="http://www.w3.org/2000/svg" width="28" height="28" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"><path d="M16 10a4 4 0 0 1-8 0M3.103 6.034h17.794"></path><path d="M3.4 5.467a2 2 0 0 0-.4 1.2V20a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6.667a2 2 0 0 0-.4-1.2l-2-2.667A2 2 0 0 0 17 2H7a2 2 0 0 0-1.6.8z"></path></g></svg></template></iconify-icon>
+                    <span class="text-sm font-medium text-neutral-300">Retail</span>
+                </div>
+                <div class="p-6 md:p-8 border-b md:border-b-0 border-r border-neutral-800 flex flex-col items-center justify-center text-center card-hover bg-brand-black">
+                    <iconify-icon icon="lucide:plane" width="28" height="28" class="text-neutral-500 mb-3"><template shadowrootmode="open"><style data-style="data-style">:host{display:inline-block;vertical-align:0}span,svg{display:block}</style><svg xmlns="http://www.w3.org/2000/svg" width="28" height="28" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17.8 19.2L16 11l3.5-3.5C21 6 21.5 4 21 3c-1-.5-3 0-4.5 1.5L13 8L4.8 6.2c-.5-.1-.9.1-1.1.5l-.3.5c-.2.5-.1 1 .3 1.3L9 12l-2 3H4l-1 1l3 2l2 3l1-1v-3l3-2l3.5 5.3c.3.4.8.5 1.3.3l.5-.2c.4-.3.6-.7.5-1.2"></path></svg></template></iconify-icon>
+                    <span class="text-sm font-medium text-neutral-300">Aviation</span>
+                </div>
+                <div class="p-6 md:p-8 border-b md:border-b-0 flex flex-col items-center justify-center text-center card-hover bg-brand-black">
+                    <iconify-icon icon="lucide:truck" width="28" height="28" class="text-neutral-500 mb-3"><template shadowrootmode="open"><style data-style="data-style">:host{display:inline-block;vertical-align:0}span,svg{display:block}</style><svg xmlns="http://www.w3.org/2000/svg" width="28" height="28" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"><path d="M14 18V6a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2v11a1 1 0 0 0 1 1h2m10 0H9m10 0h2a1 1 0 0 0 1-1v-3.65a1 1 0 0 0-.22-.624l-3.48-4.35A1 1 0 0 0 17.52 8H14"></path><circle cx="17" cy="18" r="2"></circle><circle cx="7" cy="18" r="2"></circle></g></svg></template></iconify-icon>
+                    <span class="text-sm font-medium text-neutral-300">Logistics</span>
+                </div>
+                <div class="p-6 md:p-8 border-r border-neutral-800 flex flex-col items-center justify-center text-center card-hover bg-brand-black col-span-2 md:col-span-1">
+                    <iconify-icon icon="lucide:tv" width="28" height="28" class="text-neutral-500 mb-3"><template shadowrootmode="open"><style data-style="data-style">:host{display:inline-block;vertical-align:0}span,svg{display:block}</style><svg xmlns="http://www.w3.org/2000/svg" width="28" height="28" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"><path d="m17 2l-5 5l-5-5"></path><rect width="20" height="15" x="2" y="7" rx="2"></rect></g></svg></template></iconify-icon>
+                    <span class="text-sm font-medium text-neutral-300">Media</span>
+                </div>
+                <div class="p-6 md:p-8 flex flex-col items-center justify-center text-center card-hover bg-brand-black col-span-2 md:col-span-4 md:border-l border-neutral-800">
+                    <iconify-icon icon="lucide:arrow-right-left" width="28" height="28" class="text-neutral-500 mb-3"><template shadowrootmode="open"><style data-style="data-style">:host{display:inline-block;vertical-align:0}span,svg{display:block}</style><svg xmlns="http://www.w3.org/2000/svg" width="28" height="28" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="m16 3l4 4l-4 4m4-4H4m4 14l-4-4l4-4m-4 4h16"></path></svg></template></iconify-icon>
+                    <span class="text-sm font-medium text-neutral-300">Digital Transformation</span>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- Tools & Technologies -->
+    <section class="py-24 md:py-32 border-t border-neutral-800 section-reveal">
+        <div class="max-w-7xl mx-auto px-6">
+            <span class="text-[10px] font-bold tracking-widest uppercase text-neutral-500 mb-4 block">06 — Tools</span>
+            <h2 class="text-3xl md:text-4xl font-semibold tracking-tight mb-16">Technologies<br>&amp; tools</h2>
+
+            <div class="flex flex-wrap gap-3">
+                <span class="px-5 py-3 bg-neutral-900 border border-neutral-800 rounded-sm text-sm font-medium text-neutral-300 card-hover">UiPath</span>
+                <span class="px-5 py-3 bg-neutral-900 border border-neutral-800 rounded-sm text-sm font-medium text-neutral-300 card-hover">Selenium</span>
+                <span class="px-5 py-3 bg-neutral-900 border border-neutral-800 rounded-sm text-sm font-medium text-neutral-300 card-hover">Appium</span>
+                <span class="px-5 py-3 bg-neutral-900 border border-neutral-800 rounded-sm text-sm font-medium text-neutral-300 card-hover">LoadRunner</span>
+                <span class="px-5 py-3 bg-neutral-900 border border-neutral-800 rounded-sm text-sm font-medium text-neutral-300 card-hover">DevOps CI/CD</span>
+                <span class="px-5 py-3 bg-neutral-900 border border-neutral-800 rounded-sm text-sm font-medium text-neutral-300 card-hover">AWS</span>
+                <span class="px-5 py-3 bg-neutral-900 border border-neutral-800 rounded-sm text-sm font-medium text-neutral-300 card-hover">Cloud-Native Tools</span>
+                <span class="px-5 py-3 bg-neutral-900 border border-neutral-800 rounded-sm text-sm font-medium text-neutral-300 card-hover">AI-Powered Testing</span>
+                <span class="px-5 py-3 bg-neutral-900 border border-neutral-800 rounded-sm text-sm font-medium text-neutral-300 card-hover">RPA Frameworks</span>
+                <span class="px-5 py-3 bg-neutral-900 border border-neutral-800 rounded-sm text-sm font-medium text-neutral-300 card-hover">API Testing</span>
+                <span class="px-5 py-3 bg-neutral-900 border border-neutral-800 rounded-sm text-sm font-medium text-neutral-300 card-hover">Microservices Testing</span>
+                <span class="px-5 py-3 bg-neutral-900 border border-neutral-800 rounded-sm text-sm font-medium text-neutral-300 card-hover">Agile QE Tools</span>
+                <span class="px-5 py-3 bg-neutral-900 border border-neutral-800 rounded-sm text-sm font-medium text-neutral-300 card-hover">Test Management</span>
+                <span class="px-5 py-3 bg-neutral-900 border border-neutral-800 rounded-sm text-sm font-medium text-neutral-300 card-hover">IoT</span>
+            </div>
+        </div>
+    </section>
+
+    <!-- Certifications Section -->
+    <section id="certifications" class="py-24 md:py-32 border-t border-neutral-800 section-reveal">
+        <div class="max-w-7xl mx-auto px-6">
+            <span class="text-[10px] font-bold tracking-widest uppercase text-neutral-500 mb-4 block">07 — Certifications</span>
+            <h2 class="text-3xl md:text-4xl font-semibold tracking-tight mb-16">Professional<br>certifications</h2>
+
+            <div class="grid md:grid-cols-3 gap-0 border border-neutral-800 rounded-sm overflow-hidden">
+                <div class="p-6 md:p-8 border-b md:border-b-0 md:border-r border-neutral-800 card-hover bg-brand-black group">
+                    <div class="w-10 h-10 rounded-full bg-neutral-800 flex items-center justify-center mb-4 group-hover:bg-neutral-700 transition-colors">
+                        <iconify-icon icon="lucide:award" width="18" height="18" class="text-neutral-400"><template shadowrootmode="open"><style data-style="data-style">:host{display:inline-block;vertical-align:0}span,svg{display:block}</style><svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"><path d="m15.477 12.89l1.515 8.526a.5.5 0 0 1-.81.47l-3.58-2.687a1 1 0 0 0-1.197 0l-3.586 2.686a.5.5 0 0 1-.81-.469l1.514-8.526"></path><circle cx="12" cy="8" r="6"></circle></g></svg></template></iconify-icon>
+                    </div>
+                    <h4 class="text-sm font-semibold tracking-tight mb-1">ISTQB Foundation Level</h4>
+                    <p class="text-xs text-neutral-500">International Software Testing Qualifications Board</p>
+                </div>
+                <div class="p-6 md:p-8 border-b md:border-b-0 md:border-r border-neutral-800 card-hover bg-brand-black group">
+                    <div class="w-10 h-10 rounded-full bg-neutral-800 flex items-center justify-center mb-4 group-hover:bg-neutral-700 transition-colors">
+                        <iconify-icon icon="lucide:repeat" width="18" height="18" class="text-neutral-400"><template shadowrootmode="open"><style data-style="data-style">:host{display:inline-block;vertical-align:0}span,svg{display:block}</style><svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"><path d="m17 2l4 4l-4 4"></path><path d="M3 11v-1a4 4 0 0 1 4-4h14M7 22l-4-4l4-4"></path><path d="M21 13v1a4 4 0 0 1-4 4H3"></path></g></svg></template></iconify-icon>
+                    </div>
+                    <h4 class="text-sm font-semibold tracking-tight mb-1">Scrum Fundamental Certified</h4>
+                    <p class="text-xs text-neutral-500">Agile Methodology</p>
+                </div>
+                <div class="p-6 md:p-8 border-b md:border-b-0 border-neutral-800 card-hover bg-brand-black group">
+                    <div class="w-10 h-10 rounded-full bg-neutral-800 flex items-center justify-center mb-4 group-hover:bg-neutral-700 transition-colors">
+                        <iconify-icon icon="lucide:cloud" width="18" height="18" class="text-neutral-400"><template shadowrootmode="open"><style data-style="data-style">:host{display:inline-block;vertical-align:0}span,svg{display:block}</style><svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17.5 19H9a7 7 0 1 1 6.71-9h1.79a4.5 4.5 0 1 1 0 9"></path></svg></template></iconify-icon>
+                    </div>
+                    <h4 class="text-sm font-semibold tracking-tight mb-1">AWS Partner: Accreditation Technical</h4>
+                    <p class="text-xs text-neutral-500">Amazon Web Services</p>
+                </div>
+                <div class="p-6 md:p-8 border-b md:border-b-0 md:border-r border-neutral-800 card-hover bg-brand-black group">
+                    <div class="w-10 h-10 rounded-full bg-neutral-800 flex items-center justify-center mb-4 group-hover:bg-neutral-700 transition-colors">
+                        <iconify-icon icon="lucide:bar-chart-2" width="18" height="18" class="text-neutral-400"><template shadowrootmode="open"><style data-style="data-style">:host{display:inline-block;vertical-align:0}span,svg{display:block}</style><svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 21v-6m7 6V3m7 18V9"></path></svg></template></iconify-icon>
+                    </div>
+                    <h4 class="text-sm font-semibold tracking-tight mb-1">Google Analytics for Beginners</h4>
+                    <p class="text-xs text-neutral-500">Google</p>
+                </div>
+                <div class="p-6 md:p-8 border-b md:border-b-0 md:border-r border-neutral-800 card-hover bg-brand-black group">
+                    <div class="w-10 h-10 rounded-full bg-neutral-800 flex items-center justify-center mb-4 group-hover:bg-neutral-700 transition-colors">
+                        <iconify-icon icon="lucide:clipboard-list" width="18" height="18" class="text-neutral-400"><template shadowrootmode="open"><style data-style="data-style">:host{display:inline-block;vertical-align:0}span,svg{display:block}</style><svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"><rect width="8" height="4" x="8" y="2" rx="1" ry="1"></rect><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2m4 7h4m-4 5h4m-8-5h.01M8 16h.01"></path></g></svg></template></iconify-icon>
+                    </div>
+                    <h4 class="text-sm font-semibold tracking-tight mb-1">Google Foundation of Project Management</h4>
+                    <p class="text-xs text-neutral-500">Google</p>
+                </div>
+                <div class="p-6 md:p-8 border-b md:border-b-0 border-neutral-800 card-hover bg-brand-black group">
+                    <div class="w-10 h-10 rounded-full bg-neutral-800 flex items-center justify-center mb-4 group-hover:bg-neutral-700 transition-colors">
+                        <iconify-icon icon="lucide:git-branch" width="18" height="18" class="text-neutral-400"><template shadowrootmode="open"><style data-style="data-style">:host{display:inline-block;vertical-align:0}span,svg{display:block}</style><svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"><path d="M15 6a9 9 0 0 0-9 9V3"></path><circle cx="18" cy="6" r="3"></circle><circle cx="6" cy="18" r="3"></circle></g></svg></template></iconify-icon>
+                    </div>
+                    <h4 class="text-sm font-semibold tracking-tight mb-1">Introduction to DevOps</h4>
+                    <p class="text-xs text-neutral-500">Great Learning</p>
+                </div>
+                <div class="p-6 md:p-8 border-b md:border-b-0 md:border-r border-neutral-800 card-hover bg-brand-black group">
+                    <div class="w-10 h-10 rounded-full bg-neutral-800 flex items-center justify-center mb-4 group-hover:bg-neutral-700 transition-colors">
+                        <iconify-icon icon="lucide:bot" width="18" height="18" class="text-neutral-400"><template shadowrootmode="open"><style data-style="data-style">:host{display:inline-block;vertical-align:0}span,svg{display:block}</style><svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"><path d="M12 8V4H8"></path><rect width="16" height="12" x="4" y="8" rx="2"></rect><path d="M2 14h2m16 0h2m-7-1v2m-6-2v2"></path></g></svg></template></iconify-icon>
+                    </div>
+                    <h4 class="text-sm font-semibold tracking-tight mb-1">UiPath – Presales &amp; Sales Foundation</h4>
+                    <p class="text-xs text-neutral-500">UiPath</p>
+                </div>
+                <div class="p-6 md:p-8 border-b md:border-b-0 md:border-r border-neutral-800 card-hover bg-brand-black group">
+                    <div class="w-10 h-10 rounded-full bg-neutral-800 flex items-center justify-center mb-4 group-hover:bg-neutral-700 transition-colors">
+                        <iconify-icon icon="lucide:plane" width="18" height="18" class="text-neutral-400"><template shadowrootmode="open"><style data-style="data-style">:host{display:inline-block;vertical-align:0}span,svg{display:block}</style><svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17.8 19.2L16 11l3.5-3.5C21 6 21.5 4 21 3c-1-.5-3 0-4.5 1.5L13 8L4.8 6.2c-.5-.1-.9.1-1.1.5l-.3.5c-.2.5-.1 1 .3 1.3L9 12l-2 3H4l-1 1l3 2l2 3l1-1v-3l3-2l3.5 5.3c.3.4.8.5 1.3.3l.5-.2c.4-.3.6-.7.5-1.2"></path></svg></template></iconify-icon>
+                    </div>
+                    <h4 class="text-sm font-semibold tracking-tight mb-1">Amadeus GDS Fundamentals</h4>
+                    <p class="text-xs text-neutral-500">Udemy</p>
+                </div>
+                <div class="p-6 md:p-8 card-hover bg-brand-black group">
+                    <div class="w-10 h-10 rounded-full bg-neutral-800 flex items-center justify-center mb-4 group-hover:bg-neutral-700 transition-colors">
+                        <iconify-icon icon="lucide:brain" width="18" height="18" class="text-neutral-400"><template shadowrootmode="open"><style data-style="data-style">:host{display:inline-block;vertical-align:0}span,svg{display:block}</style><svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"><path d="M12 18V5m3 8a4.17 4.17 0 0 1-3-4a4.17 4.17 0 0 1-3 4m8.598-6.5A3 3 0 1 0 12 5a3 3 0 1 0-5.598 1.5"></path><path d="M17.997 5.125a4 4 0 0 1 2.526 5.77"></path><path d="M18 18a4 4 0 0 0 2-7.464"></path><path d="M19.967 17.483A4 4 0 1 1 12 18a4 4 0 1 1-7.967-.517"></path><path d="M6 18a4 4 0 0 1-2-7.464"></path><path d="M6.003 5.125a4 4 0 0 0-2.526 5.77"></path></g></svg></template></iconify-icon>
+                    </div>
+                    <h4 class="text-sm font-semibold tracking-tight mb-1">AI for Everyone</h4>
+                    <p class="text-xs text-neutral-500">DeepLearning.AI</p>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- Languages & Interests -->
+    <section class="py-24 md:py-32 border-t border-neutral-800 section-reveal">
+        <div class="max-w-7xl mx-auto px-6">
+            <div class="grid md:grid-cols-2 gap-16">
+                <!-- Languages -->
+                <div>
+                    <span class="text-[10px] font-bold tracking-widest uppercase text-neutral-500 mb-4 block">08 — Languages</span>
+                    <h2 class="text-2xl md:text-3xl font-semibold tracking-tight mb-10">Languages<br>spoken</h2>
+                    <div class="space-y-6">
+                        <div>
+                            <div class="flex justify-between items-center mb-2">
+                                <span class="text-sm font-medium">English</span>
+                                <span class="text-xs text-neutral-500">Professional Proficiency</span>
+                            </div>
+                            <div class="w-full h-1 bg-neutral-800 rounded-full overflow-hidden">
+                                <div class="skill-bar h-full bg-white rounded-full" style="--target-width: 95%;"></div>
+                            </div>
+                        </div>
+                        <div>
+                            <div class="flex justify-between items-center mb-2">
+                                <span class="text-sm font-medium">Hindi</span>
+                                <span class="text-xs text-neutral-500">Professional Proficiency</span>
+                            </div>
+                            <div class="w-full h-1 bg-neutral-800 rounded-full overflow-hidden">
+                                <div class="skill-bar h-full bg-white rounded-full" style="--target-width: 90%;"></div>
+                            </div>
+                        </div>
+                        <div>
+                            <div class="flex justify-between items-center mb-2">
+                                <span class="text-sm font-medium">Telugu</span>
+                                <span class="text-xs text-neutral-500">Native</span>
+                            </div>
+                            <div class="w-full h-1 bg-neutral-800 rounded-full overflow-hidden">
+                                <div class="skill-bar h-full bg-white rounded-full" style="--target-width: 100%;"></div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Interests -->
+                <div>
+                    <span class="text-[10px] font-bold tracking-widest uppercase text-neutral-500 mb-4 block">09 — Interests</span>
+                    <h2 class="text-2xl md:text-3xl font-semibold tracking-tight mb-10">Beyond<br>work</h2>
+                    <div class="grid grid-cols-2 gap-4">
+                        <div class="bg-neutral-900 border border-neutral-800 rounded-sm p-6 card-hover group">
+                            <iconify-icon icon="lucide:globe" width="24" height="24" class="text-neutral-500 group-hover:text-white transition-colors mb-3 block"><template shadowrootmode="open"><style data-style="data-style">:host{display:inline-block;vertical-align:0}span,svg{display:block}</style><svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"><circle cx="12" cy="12" r="10"></circle><path d="M12 2a14.5 14.5 0 0 0 0 20a14.5 14.5 0 0 0 0-20M2 12h20"></path></g></svg></template></iconify-icon>
+                            <h4 class="text-sm font-medium mb-1">Travelling</h4>
+                            <p class="text-xs text-neutral-500">Exploring new cultures</p>
+                        </div>
+                        <div class="bg-neutral-900 border border-neutral-800 rounded-sm p-6 card-hover group">
+                            <iconify-icon icon="lucide:trophy" width="24" height="24" class="text-neutral-500 group-hover:text-white transition-colors mb-3 block"><template shadowrootmode="open"><style data-style="data-style">:host{display:inline-block;vertical-align:0}span,svg{display:block}</style><svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"><path d="M10 14.66v1.626a2 2 0 0 1-.976 1.696A5 5 0 0 0 7 21.978m7-7.318v1.626a2 2 0 0 0 .976 1.696A5 5 0 0 1 17 21.978M18 9h1.5a1 1 0 0 0 0-5H18M4 22h16"></path><path d="M6 9a6 6 0 0 0 12 0V3a1 1 0 0 0-1-1H7a1 1 0 0 0-1 1zm0 0H4.5a1 1 0 0 1 0-5H6"></path></g></svg></template></iconify-icon>
+                            <h4 class="text-sm font-medium mb-1">Cricket</h4>
+                            <p class="text-xs text-neutral-500">Sport &amp; teamwork</p>
+                        </div>
+                        <div class="bg-neutral-900 border border-neutral-800 rounded-sm p-6 card-hover group">
+                            <iconify-icon icon="lucide:swords" width="24" height="24" class="text-neutral-500 group-hover:text-white transition-colors mb-3 block"><template shadowrootmode="open"><style data-style="data-style">:host{display:inline-block;vertical-align:0}span,svg{display:block}</style><svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M14.5 17.5L3 6V3h3l11.5 11.5M13 19l6-6m-3 3l4 4m-1 1l2-2M14.5 6.5L18 3h3v3l-3.5 3.5M5 14l4 4m-2-1l-3 3m-1-1l2 2"></path></svg></template></iconify-icon>
+                            <h4 class="text-sm font-medium mb-1">Badminton</h4>
+                            <p class="text-xs text-neutral-500">Fitness &amp; focus</p>
+                        </div>
+                        <div class="bg-neutral-900 border border-neutral-800 rounded-sm p-6 card-hover group">
+                            <iconify-icon icon="lucide:chef-hat" width="24" height="24" class="text-neutral-500 group-hover:text-white transition-colors mb-3 block"><template shadowrootmode="open"><style data-style="data-style">:host{display:inline-block;vertical-align:0}span,svg{display:block}</style><svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 21a1 1 0 0 0 1-1v-5.35c0-.457.316-.844.727-1.041a4 4 0 0 0-2.134-7.589a5 5 0 0 0-9.186 0a4 4 0 0 0-2.134 7.588c.411.198.727.585.727 1.041V20a1 1 0 0 0 1 1ZM6 17h12"></path></svg></template></iconify-icon>
+                            <h4 class="text-sm font-medium mb-1">Cooking</h4>
+                            <p class="text-xs text-neutral-500">Culinary creativity</p>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- Contact Section -->
+    <section id="contact" class="py-24 md:py-32 border-t border-neutral-800 section-reveal">
+        <div class="max-w-7xl mx-auto px-6">
+            <div class="max-w-3xl mx-auto text-center">
+                <span class="text-[10px] font-bold tracking-widest uppercase text-neutral-500 mb-4 block">10 — Contact</span>
+                <h2 class="text-4xl md:text-6xl font-semibold tracking-tighter mb-6 gradient-text">Let's connect</h2>
+                <p class="text-base font-light text-neutral-400 leading-relaxed mb-12 max-w-xl mx-auto">
+                    Open to discussing new opportunities, consulting engagements, or simply exchanging ideas on technology and transformation.
+                </p>
+
+                <div class="flex flex-col sm:flex-row items-center justify-center gap-4 mb-12">
+                    <a href="mailto:ramavinash09@gmail.com" class="bg-white text-black text-sm font-semibold tracking-wide uppercase px-8 py-4 rounded-sm hover:bg-neutral-200 active:scale-95 transition-all duration-200 flex items-center gap-2 w-full sm:w-auto justify-center">
+                        <iconify-icon icon="lucide:mail" width="16" height="16"><template shadowrootmode="open"><style data-style="data-style">:host{display:inline-block;vertical-align:0}span,svg{display:block}</style><svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"><path d="m22 7l-8.991 5.727a2 2 0 0 1-2.009 0L2 7"></path><rect width="20" height="16" x="2" y="4" rx="2"></rect></g></svg></template></iconify-icon>
+                        Send Email
+                    </a>
+                    <a href="https://www.linkedin.com/in/v-v-s-avinash-ram-04a23059/" target="_blank" class="border border-neutral-700 text-white text-sm font-semibold tracking-wide uppercase px-8 py-4 rounded-sm hover:border-neutral-500 hover:bg-white/5 active:scale-95 transition-all duration-200 flex items-center gap-2 w-full sm:w-auto justify-center">
+                        <iconify-icon icon="lucide:linkedin" width="16" height="16"><template shadowrootmode="open"><style data-style="data-style">:host{display:inline-block;vertical-align:0}span,svg{display:block}</style><svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"><path d="M16 8a6 6 0 0 1 6 6v7h-4v-7a2 2 0 0 0-2-2a2 2 0 0 0-2 2v7h-4v-7a6 6 0 0 1 6-6M2 9h4v12H2z"></path><circle cx="4" cy="4" r="2"></circle></g></svg></template></iconify-icon>
+                        LinkedIn
+                    </a>
+                    <a href="tel:+919100338277" class="border border-neutral-700 text-white text-sm font-semibold tracking-wide uppercase px-8 py-4 rounded-sm hover:border-neutral-500 hover:bg-white/5 active:scale-95 transition-all duration-200 flex items-center gap-2 w-full sm:w-auto justify-center">
+                        <iconify-icon icon="lucide:phone" width="16" height="16"><template shadowrootmode="open"><style data-style="data-style">:host{display:inline-block;vertical-align:0}span,svg{display:block}</style><svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13.832 16.568a1 1 0 0 0 1.213-.303l.355-.465A2 2 0 0 1 17 15h3a2 2 0 0 1 2 2v3a2 2 0 0 1-2 2A18 18 0 0 1 2 4a2 2 0 0 1 2-2h3a2 2 0 0 1 2 2v3a2 2 0 0 1-.8 1.6l-.468.351a1 1 0 0 0-.292 1.233a14 14 0 0 0 6.392 6.384"></path></svg></template></iconify-icon>
+                        Call
+                    </a>
+                </div>
+
+                <div class="flex items-center justify-center gap-2 text-neutral-600">
+                    <iconify-icon icon="lucide:map-pin" width="14" height="14"><template shadowrootmode="open"><style data-style="data-style">:host{display:inline-block;vertical-align:0}span,svg{display:block}</style><svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"><path d="M20 10c0 4.993-5.539 10.193-7.399 11.799a1 1 0 0 1-1.202 0C9.539 20.193 4 14.993 4 10a8 8 0 0 1 16 0"></path><circle cx="12" cy="10" r="3"></circle></g></svg></template></iconify-icon>
+                    <span class="text-xs font-medium">Hyderabad, India</span>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- Footer -->
+    <footer class="border-t border-neutral-800 py-8">
+        <div class="max-w-7xl mx-auto px-6 flex flex-col md:flex-row items-center justify-between gap-4">
+            <span class="text-xs text-neutral-600">© 2025 V V S Avinash Ram. All rights reserved.</span>
+            <div class="flex items-center gap-6">
+                <a href="https://www.linkedin.com/in/v-v-s-avinash-ram-04a23059/" target="_blank" class="text-neutral-600 hover:text-white transition-colors">
+                    <iconify-icon icon="lucide:linkedin" width="18" height="18"><template shadowrootmode="open"><style data-style="data-style">:host{display:inline-block;vertical-align:0}span,svg{display:block}</style><svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"><path d="M16 8a6 6 0 0 1 6 6v7h-4v-7a2 2 0 0 0-2-2a2 2 0 0 0-2 2v7h-4v-7a6 6 0 0 1 6-6M2 9h4v12H2z"></path><circle cx="4" cy="4" r="2"></circle></g></svg></template></iconify-icon>
+                </a>
+                <a href="mailto:ramavinash09@gmail.com" class="text-neutral-600 hover:text-white transition-colors">
+                    <iconify-icon icon="lucide:mail" width="18" height="18"><template shadowrootmode="open"><style data-style="data-style">:host{display:inline-block;vertical-align:0}span,svg{display:block}</style><svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"><path d="m22 7l-8.991 5.727a2 2 0 0 1-2.009 0L2 7"></path><rect width="20" height="16" x="2" y="4" rx="2"></rect></g></svg></template></iconify-icon>
+                </a>
+                <a href="tel:+919100338277" class="text-neutral-600 hover:text-white transition-colors">
+                    <iconify-icon icon="lucide:phone" width="18" height="18"><template shadowrootmode="open"><style data-style="data-style">:host{display:inline-block;vertical-align:0}span,svg{display:block}</style><svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13.832 16.568a1 1 0 0 0 1.213-.303l.355-.465A2 2 0 0 1 17 15h3a2 2 0 0 1 2 2v3a2 2 0 0 1-2 2A18 18 0 0 1 2 4a2 2 0 0 1 2-2h3a2 2 0 0 1 2 2v3a2 2 0 0 1-.8 1.6l-.468.351a1 1 0 0 0-.292 1.233a14 14 0 0 0 6.392 6.384"></path></svg></template></iconify-icon>
+                </a>
+            </div>
+        </div>
+    </footer>
+
+    <script>
+        // Navbar scroll effect
+        const navbar = document.getElementById('navbar');
+        let lastScroll = 0;
+        window.addEventListener('scroll', () => {
+            const currentScroll = window.scrollY;
+            if (currentScroll > 80) {
+                navbar.style.background = 'rgba(5,5,5,0.85)';
+                navbar.style.backdropFilter = 'blur(12px)';
+                navbar.style.borderBottom = '1px solid #262626';
+            } else {
+                navbar.style.background = 'transparent';
+                navbar.style.backdropFilter = 'none';
+                navbar.style.borderBottom = '1px solid transparent';
+            }
+            lastScroll = currentScroll;
+        });
+
+        // Mobile menu toggle
+        const mobileMenuBtn = document.getElementById('mobileMenuBtn');
+        const mobileMenu = document.getElementById('mobileMenu');
+        let menuOpen = false;
+        mobileMenuBtn.addEventListener('click', () => {
+            menuOpen = !menuOpen;
+            mobileMenu.classList.toggle('hidden');
+            mobileMenuBtn.innerHTML = menuOpen 
+                ? '<iconify-icon icon="lucide:x" width="24" height="24"></iconify-icon>'
+                : '<iconify-icon icon="lucide:menu" width="24" height="24"></iconify-icon>';
+        });
+
+        // Close mobile menu on link click
+        document.querySelectorAll('.mobile-link').forEach(link => {
+            link.addEventListener('click', () => {
+                mobileMenu.classList.add('hidden');
+                menuOpen = false;
+                mobileMenuBtn.innerHTML = '<iconify-icon icon="lucide:menu" width="24" height="24"></iconify-icon>';
+            });
+        });
+
+        // Section reveal on scroll
+        const revealSections = document.querySelectorAll('.section-reveal');
+        const revealObserver = new IntersectionObserver((entries) => {
+            entries.forEach(entry => {
+                if (entry.isIntersecting) {
+                    entry.target.classList.add('visible');
+                    
+                    // Activate skill bars within this section
+                    entry.target.querySelectorAll('.skill-bar').forEach((bar, index) => {
+                        setTimeout(() => {
+                            bar.classList.add('active');
+                        }, index * 150);
+                    });
+                }
+            });
+        }, { threshold: 0.15 });
+
+        revealSections.forEach(section => revealObserver.observe(section));
+
+        // Smooth scroll for anchor links
+        document.querySelectorAll('a[href^="#"]').forEach(anchor => {
+            anchor.addEventListener('click', function (e) {
+                e.preventDefault();
+                const target = document.querySelector(this.getAttribute('href'));
+                if (target) {
+                    target.scrollIntoView({ behavior: 'smooth', block: 'start' });
+                }
+            });
+        });
+    </script>
+
+
+
+			
+		
+</body></html>
